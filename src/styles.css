@@ -359,6 +359,12 @@ input::file-selector-button { font: inherit; font-weight: 600; margin-right: 12p
 .or { display: flex; align-items: center; gap: 12px; color: var(--redup); font-size: .8rem; } .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--garis); }
 .safety { max-width: 700px; display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start; margin-bottom: 14px; } .safety > svg { color: var(--hutan); } .safety h2 { font-size: .95rem; margin-bottom: 3px; } .safety .error { margin-top: 8px; }
 
+/* Pelanggan */
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; } .people li { display: grid; gap: 12px; align-content: start; padding: 16px; }
+.person { display: flex; align-items: center; gap: 12px; } .person i { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--pilih); color: var(--hutan); font-style: normal; font-weight: 650; } .person div { flex: 1; min-width: 0; display: grid; } .person strong { font-weight: 600; } .person strong, .person small { overflow-wrap: anywhere; } .person small { color: var(--redup); font-size: .8rem; }
+.people dl { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--latar); } .people dt { font-size: .76rem; color: var(--redup); } .people dd { font-weight: 650; } .people dd small { font-weight: 450; color: var(--redup); }
+.person-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
 /* Kaki halaman */
 .footer { border-top: 1px solid var(--garis); padding-block: 24px; }
 .footer .wrap { display: flex; align-items: center; gap: 24px; }
@@ -508,6 +514,7 @@ button.stat:hover { background: var(--pilih); }
   .tabbar, .admin .tabs { position: fixed; inset: auto 0 0; z-index: 9; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 6px 10px calc(8px + var(--bawah)); background: #fff; border-radius: 20px 20px 0 0; box-shadow: 0 -4px 20px rgb(20 32 26 / .06); }
   .tabbar a, .admin .tabs button { display: grid; justify-items: center; gap: 3px; padding: 7px 0 6px; font-size: .7rem; font-weight: 500; color: var(--redup); background: none; border-radius: 16px; }
   .tabbar [aria-current], .admin .tabs [aria-current] { background: var(--pilih); color: var(--hutan); font-weight: 650; }
+  .admin .tabs { padding-inline: 4px; } .admin .tabs button { font-size: .64rem; }
   .top-links { display: none; }
   body:has(.tabbar) main { padding-bottom: calc(96px + var(--bawah)); }
   body:has(.cartbar) main { padding-bottom: calc(168px + var(--bawah)); }

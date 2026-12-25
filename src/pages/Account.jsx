@@ -51,7 +51,7 @@ export default function Account() {
         {wa && <li><a href={wa} target="_blank" rel="noreferrer"><Icon name="chat" /><span>Chat penjual</span><Icon name="next" size={18} /></a></li>}
         {ig && <li><a href={`https://instagram.com/${encodeURIComponent(ig)}`} target="_blank" rel="noreferrer"><Icon name="image" /><span>Instagram</span><Icon name="next" size={18} /></a></li>}
         <li><a href="./privasi.html"><Icon name="lock" /><span>Kebijakan privasi</span><Icon name="next" size={18} /></a></li>
-        {!account && <li><a href="#/admin"><Icon name="store" /><span>Masuk sebagai pengelola toko</span><Icon name="next" size={18} /></a></li>}
+        {!account?.admin && <li><a href="#/admin"><Icon name="store" /><span>Masuk sebagai pengelola toko</span><Icon name="next" size={18} /></a></li>}
       </ul>
     </div>
   )

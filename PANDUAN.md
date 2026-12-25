@@ -130,6 +130,11 @@ Cukup sekali. Selama belum dipasang, pembeli tetap bisa memesan tanpa masuk.
 
 Client secret hanya ditempel di Supabase. Jangan dimasukkan ke folder ini, GitHub, atau chat.
 
+## 7. Pelanggan
+
+Menu **Pelanggan** di admin menampilkan setiap akun yang pernah masuk: nama, email, jumlah pesanan, dan total belanja.
+Klik **Blokir** untuk akun yang iseng. Akun itu masih bisa melihat produk, tetapi tidak bisa memesan. Blokir bisa dibuka lagi kapan saja.
+
 ## Isi folder
 
 - `src/pages`: halaman toko dan admin

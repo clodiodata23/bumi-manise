@@ -5,6 +5,7 @@ import mark from '../assets/mark.webp'
 import { DEMO, SUPABASE_KEY, SUPABASE_URL } from '../lib/api'
 import { CATEGORIES, rupiah, STATUS, waLink } from '../lib/util'
 import { Picture, photosOf } from '../components/Picture'
+import Customers from './Customers'
 import Finance from './Finance'
 import Login from './Login'
 import Icon from '../components/Icon'
@@ -31,7 +32,7 @@ const change = async (q) => {
 const Notify = createContext(() => {})
 const useNotify = () => useContext(Notify)
 
-const TABS = ['ringkasan', 'pesanan', 'produk', 'keuangan', 'toko']
+const TABS = ['ringkasan', 'pesanan', 'produk', 'keuangan', 'pelanggan', 'toko']
 export default function Admin({ section, google, onChanged }) {
   const [who, setWho] = useState('loading') // loading | out | denied | error | admin
   const [email, setEmail] = useState('')
@@ -84,7 +85,7 @@ export default function Admin({ section, google, onChanged }) {
         <a className="brand" href="#/"><img src={mark} alt="" width="42" height="50" /><span>Admin<br />toko</span></a>
         {who === 'admin' && (
           <nav className="tabs" aria-label="Bagian admin">
-            {[['ringkasan', 'Ringkasan', 'chart'], ['pesanan', 'Pesanan', 'box'], ['produk', 'Produk', 'grid'], ['keuangan', 'Keuangan', 'wallet'], ['toko', 'Info toko', 'store']].map(([id, n, icon]) => (
+            {[['ringkasan', 'Ringkasan', 'chart'], ['pesanan', 'Pesanan', 'box'], ['produk', 'Produk', 'grid'], ['keuangan', 'Keuangan', 'wallet'], ['pelanggan', 'Pelanggan', 'user'], ['toko', 'Info toko', 'store']].map(([id, n, icon]) => (
               <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => open(id)}><i><Icon name={icon} /></i>{n}</button>
             ))}
           </nav>
@@ -97,11 +98,12 @@ export default function Admin({ section, google, onChanged }) {
         {who === 'loading' && <p className="status">Memeriksa akun…</p>}
         {who === 'demo' && <div className="empty"><Icon name="store" size={48} /><h1>Ini hanya pratinjau</h1><p>Untuk masuk dan mengelola produk, buka toko Anda yang sebenarnya.</p><a className="button" href="https://bumi-manise.pages.dev/#/admin" target="_blank" rel="noreferrer">Buka admin toko</a></div>}
         {who === 'error' && <div className="empty"><h1>Belum bisa memeriksa akun</h1><p>Periksa internet lalu muat ulang halaman ini.</p><button className="button" onClick={() => location.reload()}>Muat ulang</button></div>}
-        {who === 'denied' && <div className="empty"><Icon name="lock" size={48} /><h1>Halaman ini khusus pengelola toko</h1><p>{email} tidak punya izin untuk membukanya.</p><a className="button" href="#/">Kembali belanja</a></div>}
+        {who === 'denied' && <div className="empty"><Icon name="lock" size={48} /><h1>Halaman ini khusus pengelola toko</h1><p>Anda sedang masuk sebagai {email}, dan akun ini bukan pengelola.</p><button className="button" onClick={leave}>Masuk dengan akun pengelola</button><a className="link" href="#/">Kembali belanja</a></div>}
         {who === 'admin' && tab === 'ringkasan' && <Dashboard open={open} />}
         {who === 'admin' && tab === 'pesanan' && <Orders preset={preset} />}
         {who === 'admin' && tab === 'produk' && <Products onChanged={onChanged} />}
         {who === 'admin' && tab === 'keuangan' && <Finance kit={{ db, run, change, notify, uploadPhoto, onChanged, open, preset }} />}
+        {who === 'admin' && tab === 'pelanggan' && <Customers kit={{ db, run, notify, open }} />}
         {who === 'admin' && tab === 'toko' && <Settings onChanged={onChanged} />}
       </main>
       <div className="toast-area" role="status" aria-live="polite">
@@ -185,7 +187,8 @@ function Orders({ preset }) {
     return ok
   }
   if (!orders) return <p className="status">{error || 'Memuat pesanan…'}</p>
-  const list = orders.filter((o) => !filter || (filter === 'kurang' ? short(o) > 0 : o.status === filter))
+  const person = filter.startsWith('akun:') ? filter.slice(5) : ''
+  const list = orders.filter((o) => !filter || (filter === 'kurang' ? short(o) > 0 : person ? o.user_id === person : o.status === filter))
   return (
     <>
       <h1>Pesanan</h1>
@@ -194,6 +197,7 @@ function Orders({ preset }) {
           <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{n} <small>{k === 'kurang' ? orders.filter((o) => short(o) > 0).length : k ? orders.filter((o) => o.status === k).length : orders.length}</small></button>
         ))}
       </div>
+      {person && <div className="sample-note"><span>Hanya pesanan dari {list[0]?.buyer_email || 'akun ini'}</span><button className="button outline small" onClick={() => setFilter('')}>Tampilkan semua</button></div>}
       {error && <p className="error" role="alert">{error}</p>}
       {!list.length && <div className="empty"><Icon name="box" size={56} /><p>{orders.length ? 'Tidak ada pesanan dengan status ini.' : 'Belum ada pesanan. Pesanan baru muncul di sini.'}</p></div>}
       <div className="orders">
