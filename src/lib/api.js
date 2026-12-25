@@ -1,8 +1,8 @@
 // Akses Supabase untuk halaman toko. Sengaja memakai fetch biasa supaya ringan;
 // pustaka supabase-js hanya dimuat di halaman admin.
 // Kunci "publishable" memang boleh terlihat publik: yang menjaga data adalah aturan RLS di database.
-export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://coikzwlxzahdxdfatygj.supabase.co'
-export const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_zdpYIdkd3zZlofrAsuXQLQ_QYNJkba9'
+export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://hxaasahwfcwmjhdcgrbh.supabase.co'
+export const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_NSGaJ2ltLiB74SOJCn36Og_YUW0HzzE'
 export const DEMO = import.meta.env.VITE_DEMO === '1'
 
 const OFFLINE = 'Tidak bisa terhubung ke toko. Periksa internet Anda lalu coba lagi.'
