@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../App'
 import Icon from '../components/Icon'
-import { useStored, waLink } from '../lib/util'
+import { signedIn, useStored, waLink } from '../lib/util'
 
 const FIELDS = [['name', 'Nama penerima', 'name'], ['phone', 'Nomor WhatsApp', 'tel'], ['address', 'Alamat lengkap', 'street-address'], ['city', 'Kota atau kabupaten', 'address-level2'], ['postal_code', 'Kode pos', 'postal-code']]
 const HELP = [
@@ -10,7 +10,6 @@ const HELP = [
   ['Kapan pesanan dikirim?', 'Setelah penjual menerima pembayaran Anda. Nomor resi muncul di halaman pesanan.'],
   ['Ganti HP, di mana pesanan saya?', 'Buka Pesanan, lalu cari dengan kode pesanan dan nomor WhatsApp Anda.'],
 ]
-const signedIn = () => { try { return Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)) } catch { return false } }
 
 export default function Account() {
   const { settings, favorites } = useStore()
@@ -24,6 +23,10 @@ export default function Account() {
   return (
     <div className="wrap section account">
       <header className="me"><span aria-hidden="true">{(form.name || 'T').trim()[0].toUpperCase()}</span><div><h1>{form.name || 'Tamu'}</h1><p className="muted">{form.phone || 'Belanja tanpa perlu login'}</p></div></header>
+      <section className="manage" aria-label="Pengelola toko">
+        <div><Icon name="store" /><span><strong>{admin ? 'Kelola toko' : 'Pengelola toko?'}</strong><small>{admin ? 'Anda sudah masuk sebagai admin.' : 'Masuk untuk menambah, mengubah, dan menghapus produk.'}</small></span></div>
+        {admin ? <p><a className="button small" href="#/admin/produk">Produk</a><a className="button small" href="#/admin/pesanan">Pesanan masuk</a></p> : <a className="button small" href="#/admin">Masuk admin</a>}
+      </section>
       <ul className="menu">
         <li><a href="#/cek-pesanan"><Icon name="box" /><span>Pesanan saya</span>{orders.length > 0 && <b>{orders.length}</b>}<Icon name="next" size={18} /></a></li>
         <li><a href="#/favorit"><Icon name="heart" /><span>Favorit</span>{favorites.length > 0 && <b>{favorites.length}</b>}<Icon name="next" size={18} /></a></li>
@@ -43,7 +46,6 @@ export default function Account() {
       <ul className="menu">
         {wa && <li><a href={wa} target="_blank" rel="noreferrer"><Icon name="chat" /><span>Chat penjual</span><Icon name="next" size={18} /></a></li>}
         {ig && <li><a href={`https://instagram.com/${encodeURIComponent(ig)}`} target="_blank" rel="noreferrer"><Icon name="image" /><span>Instagram</span><Icon name="next" size={18} /></a></li>}
-        <li><a href="#/admin"><Icon name="store" /><span>{admin ? 'Buka halaman admin' : 'Masuk sebagai admin'}</span><Icon name="next" size={18} /></a></li>
       </ul>
     </div>
   )

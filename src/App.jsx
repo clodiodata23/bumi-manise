@@ -2,7 +2,7 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useM
 import mark from './assets/mark.webp'
 import logo from './assets/logo.webp'
 import { DEMO, loadStore } from './lib/api'
-import { CATEGORIES, goBack, rupiah, useRoute, useStored } from './lib/util'
+import { CATEGORIES, goBack, rupiah, signedIn, useRoute, useStored } from './lib/util'
 import Icon from './components/Icon'
 import Search from './components/Search'
 import BuySheet from './components/BuySheet'
@@ -74,7 +74,7 @@ export default function App() {
   useEffect(() => { setCartOpen(false); setSheet(null) }, [route.path])
 
   if (page === 'admin') {
-    return <Suspense fallback={<p className="wrap status">Memuat halaman admin…</p>}><Admin onChanged={reload} /></Suspense>
+    return <Suspense fallback={<p className="wrap status">Memuat halaman admin…</p>}><Admin section={arg} onChanged={reload} /></Suspense>
   }
 
   let view
@@ -127,6 +127,7 @@ function Header({ route }) {
           <a href="#/cek-pesanan" aria-current={page === 'cek-pesanan' ? 'page' : undefined}><Icon name="box" />Pesanan</a>
           <a href="#/akun" aria-current={page === 'akun' ? 'page' : undefined}><Icon name="user" />Akun</a>
         </nav>
+        <a className="admin-link" href={signedIn() ? '#/admin/produk' : '#/admin'}><Icon name="store" size={18} />{signedIn() ? 'Kelola toko' : 'Masuk admin'}</a>
         <a className="icon-button fav-link" href="#/favorit" aria-label="Favorit"><Icon name="heart" size={23} /></a>
         <button className="icon-button cart-button" onClick={openCart} aria-label={`Buka keranjang, ${count} barang`}>
           <Icon name="bag" size={24} />{count > 0 && <b>{count > 99 ? '99+' : count}</b>}
@@ -228,7 +229,7 @@ function Footer() {
     <footer className="footer"><div className="wrap">
       <img src={logo} alt="Bumi Manise. Dari Bumi Maluku, Untuk Dunia." width="282" height="150" loading="lazy" />
       <p className="muted">{settings.address && <>{settings.address}<br /></>}© {new Date().getFullYear()} Bumi Manise</p>
-      <nav aria-label="Tautan bawah"><a href="#/produk">Produk</a><a href="#/cek-pesanan">Cek pesanan</a><a href="#/akun">Bantuan</a><a href="#/admin">Masuk admin</a></nav>
+      <nav aria-label="Tautan bawah"><a href="#/produk">Produk</a><a href="#/cek-pesanan">Cek pesanan</a><a href="#/akun">Bantuan</a></nav>
     </div></footer>
   )
 }

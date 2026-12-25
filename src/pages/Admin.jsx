@@ -29,10 +29,11 @@ const change = async (q) => {
 const Notify = createContext(() => {})
 const useNotify = () => useContext(Notify)
 
-export default function Admin({ onChanged }) {
+const TABS = ['ringkasan', 'pesanan', 'produk', 'toko']
+export default function Admin({ section, onChanged }) {
   const [who, setWho] = useState('loading') // loading | out | denied | error | admin
   const [email, setEmail] = useState('')
-  const [tab, setTab] = useState('ringkasan')
+  const [tab, setTab] = useState(TABS.includes(section) ? section : 'ringkasan')
   const [preset, setPreset] = useState('')
   const open = (id, filter = '') => { setPreset(filter); setTab(id); window.scrollTo(0, 0) }
   const [toast, setToast] = useState(null)
@@ -77,7 +78,7 @@ export default function Admin({ onChanged }) {
       </div></header>
       <main className="wrap section first">
         {who === 'loading' && <p className="status">Memeriksa akun…</p>}
-        {who === 'demo' && <p>Halaman admin hanya aktif di toko yang sebenarnya.</p>}
+        {who === 'demo' && <div className="empty"><Icon name="store" size={48} /><h1>Ini hanya pratinjau</h1><p>Untuk masuk dan mengelola produk, buka toko Anda yang sebenarnya.</p><a className="button" href="https://bumi-manise.pages.dev/#/admin" target="_blank" rel="noreferrer">Buka admin toko</a></div>}
         {who === 'out' && <Login />}
         {who === 'error' && <div className="empty"><h1>Belum bisa memeriksa akun</h1><p>Periksa internet lalu muat ulang halaman ini.</p><button className="button" onClick={() => location.reload()}>Muat ulang</button></div>}
         {who === 'denied' && <div className="empty"><h1>Akun ini belum menjadi admin</h1><p>{email} sudah masuk, tetapi belum terdaftar sebagai admin toko. Ikuti langkah “Membuat admin” di PANDUAN.md.</p></div>}
@@ -268,6 +269,13 @@ function Products({ onChanged }) {
   if (edit) return <ProductForm initial={edit} onDone={(changed) => { setEdit(null); if (changed) refresh() }} />
   if (!rows) return <p className="status">{error || 'Memuat produk…'}</p>
   const list = rows.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const contoh = rows.filter(isSample)
+  const remove = async (items) => {
+    const what = items.length > 1 ? `${items.length} produk contoh` : items[0].name
+    if (!confirm(`Hapus ${what}? Produk yang dihapus tidak bisa dikembalikan.`)) return
+    try { await change(db.from('products').delete().in('id', items.map((p) => p.id))); notify(items.length > 1 ? `${items.length} produk contoh dihapus` : 'Produk dihapus') } catch (e) { notify(e.message, true) }
+    refresh()
+  }
   const toggle = async (p) => {
     try { await change(db.from('products').update({ active: !p.active }).eq('id', p.id)); notify(p.active ? 'Produk disembunyikan' : 'Produk ditampilkan') } catch (e) { notify(e.message, true) }
     refresh()
@@ -276,6 +284,7 @@ function Products({ onChanged }) {
     <>
       <div className="heading"><h1>Produk</h1><button className="button fab" onClick={() => setEdit(BLANK)}><Icon name="plus" size={20} />Tambah produk</button></div>
       <label className="search solo"><Icon name="search" size={20} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama produk" aria-label="Cari nama produk" /></label>
+      {contoh.length > 0 && <div className="sample-note"><span>{contoh.length} produk di bawah ini hanya contoh.</span><button className="button outline small hapus" onClick={() => remove(contoh)}><Icon name="trash" size={16} />{contoh.length > 1 ? 'Hapus semua contoh' : 'Hapus contoh'}</button></div>}
       {!list.length && <p className="empty">{rows.length ? 'Tidak ada produk yang cocok.' : 'Belum ada produk. Klik Tambah produk untuk mulai.'}</p>}
       <ul className="rows block">
         {list.map((p) => (
@@ -283,7 +292,7 @@ function Products({ onChanged }) {
             <div><strong>{p.name}</strong><span>{rupiah(p.price)}</span>
               <span className="chips-row"><span className={p.stock <= 5 ? 'tag red' : 'tag'}>Stok {p.stock}</span>{!p.active && <span className="tag grey">Disembunyikan</span>}{isSample(p) && <span className="tag gold">Contoh</span>}</span></div>
             <label className="switch"><input type="checkbox" role="switch" checked={p.active} onChange={() => toggle(p)} aria-label={`Tampilkan ${p.name} di toko`} /><span /></label>
-            <button className="button outline small" onClick={() => setEdit(p)} aria-label={`Ubah ${p.name}`}>Ubah</button>
+            <div className="row-actions"><button className="button outline small" onClick={() => setEdit(p)} aria-label={`Ubah ${p.name}`}>Ubah</button><button className="button outline small hapus" onClick={() => remove([p])} aria-label={`Hapus ${p.name}`}><Icon name="trash" size={16} />Hapus</button></div>
           </li>
         ))}
       </ul>
