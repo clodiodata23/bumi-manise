@@ -133,10 +133,10 @@ export default function Art({ type, tone, className }) {
   )
 }
 
-export function Picture({ product, eager }) {
+export function Picture({ product, eager, ...rest }) {
   const tint = { laut: 'emas', emas: 'laut', daun: 'krem', cengkeh: 'daun', krem: 'daun' }[product.tone] || 'krem'
   return (
-    <div className={`picture tint-${tint}`}>
+    <div className={`picture tint-${tint}`} {...rest}>
       {product.image_url
         ? <img src={product.image_url} alt={product.name} loading={eager ? 'eager' : 'lazy'} />
         : <Art type={product.art} tone={product.tone} />}

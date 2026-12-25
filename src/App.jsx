@@ -2,10 +2,11 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useM
 import mark from './assets/mark.webp'
 import logo from './assets/logo.webp'
 import { DEMO, loadStore } from './lib/api'
-import { CATEGORIES, go, goBack, rupiah, useRoute, useStored, waLink } from './lib/util'
+import { CATEGORIES, goBack, rupiah, useRoute, useStored, waLink } from './lib/util'
 import Icon from './components/Icon'
+import Search from './components/Search'
 import BuySheet from './components/BuySheet'
-import { Picture } from './components/Art'
+import { Picture } from './components/Picture'
 import Home from './pages/Home'
 import Catalog from './pages/Catalog'
 import Product from './pages/Product'
@@ -102,24 +103,19 @@ export default function App() {
 
 function Header({ route }) {
   const { count, openCart } = useStore()
-  const [q, setQ] = useState(route.query.get('cari') || '')
-  useEffect(() => setQ(route.query.get('cari') || ''), [route])
   const [page, arg] = route.parts
   const current = page === 'produk' && !arg ? (route.query.get('cari') ? null : route.query.get('kategori') || 'semua') : null
   const title = { pesan: 'Pemesanan', 'cek-pesanan': 'Pesanan' }[page]
   const sub = title || (page === 'produk' && arg)
   return (
-    <header className={`header${sub ? ' sub' : ''}${title ? ' titled' : ''}`}>
+    <header className={`header${sub ? ' sub' : ''}${title ? ' titled' : ''}${sub && !title ? ' over' : ''}`}>
       <div className="wrap header-row">
         <button className="icon-button back" onClick={goBack} aria-label="Kembali"><Icon name="back" size={24} /></button>
         <a className="brand" href="#/" aria-label="Bumi Manise, ke beranda">
           <img src={mark} alt="" width="42" height="50" /><span>Bumi<br />Manise</span>
         </a>
         {title && <span className="bar-title" aria-hidden="true">{title}</span>}
-        <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); document.activeElement?.blur(); go(q.trim() ? `/produk?cari=${encodeURIComponent(q.trim())}` : '/produk') }}>
-          <Icon name="search" size={20} />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari di Bumi Manise" aria-label="Cari produk" enterKeyHint="search" />
-        </form>
+        <Search route={route} />
         <a className="track-link" href="#/cek-pesanan"><Icon name="box" />Pesanan</a>
         <button className="icon-button cart-button" onClick={openCart} aria-label={`Buka keranjang, ${count} barang`}>
           <Icon name="bag" size={24} />{count > 0 && <b>{count > 99 ? '99+' : count}</b>}
@@ -201,8 +197,8 @@ function Cart({ open, onClose }) {
               ))}
             </ul>
             <div className="drawer-foot">
-              <div><span className="muted">Subtotal, belum ongkir</span><strong>{rupiah(total)}</strong></div>
-              <a className="button" href="#/pesan" onClick={onClose}>Pesan ({count})</a>
+              <a className="button split" href="#/pesan" onClick={onClose}><span>Pesan ({count})</span><strong>{rupiah(total)}</strong></a>
+              <span className="muted">Belum termasuk ongkos kirim.</span>
             </div>
           </>
         )}
@@ -236,7 +232,6 @@ function Footer() {
 
 const Loading = () => (
   <div className="wrap section" role="status" aria-label="Memuat produk">
-    <div className="skeleton banner-skeleton" />
     <div className="grid">{Array.from({ length: 10 }, (_, i) => <div key={i} className="skeleton" />)}</div>
   </div>
 )

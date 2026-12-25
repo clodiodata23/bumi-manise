@@ -85,22 +85,27 @@ select id from auth.users where email = 'EMAIL-ANDA';
 
 Di halaman admin:
 
-- **Info toko**: isi nomor WhatsApp dan cara bayar. Tanpa nomor, tombol WhatsApp tidak muncul.
-- **Produk**: hapus atau ubah 10 produk contoh, lalu masukkan produk dan foto asli.
+- **Info toko**: isi nomor WhatsApp, unggah gambar QRIS, dan isi tarif ongkos kirim per wilayah.
+- **Produk**: hapus atau ubah 10 produk contoh. Fotonya foto stok, bukan barang Anda.
 
-## 5. Alur pesanan
+## 5. Alur pesanan dan pembayaran
 
-1. Pembeli memesan, statusnya **Menunggu konfirmasi**.
-2. Isi ongkos kirim, lalu tekan **Chat** untuk mengabari totalnya.
-3. Setelah uang masuk, ubah status ke **Sudah dibayar**. Stok berkurang otomatis.
-4. Isi nomor resi, ubah ke **Sedang dikirim**, lalu **Selesai**.
+1. Pembeli memesan tanpa login dan memilih wilayah. Totalnya langsung terhitung.
+   Kalau wilayahnya di luar daftar, isi dulu ongkos kirimnya di menu **Pesanan**.
+2. Pembeli membayar lewat QRIS, lalu mengunggah bukti bayar. Status menjadi **Pembayaran dicek**.
+3. Di admin, klik **Cek pembayaran**. Cocokkan jumlahnya dengan mutasi rekening atau aplikasi QRIS.
+   - Cocok: klik **Terima pembayaran**. Stok berkurang otomatis.
+   - Tidak cocok: klik **Tolak** dan pilih alasannya. Pembeli bisa mengirim ulang.
+4. Isi nomor resi, klik **Tandai dikirim**, lalu **Tandai selesai**.
 
+Jangan menerima pembayaran hanya dari fotonya, karena tangkapan layar bisa dipalsukan.
 Jika status diubah ke **Dibatalkan**, stok kembali otomatis.
 
 ## Isi folder
 
 - `src/pages`: halaman toko dan admin
 - `src/styles.css`: warna dan tata letak (warna ada di paling atas)
+- `public/foto`: foto beranda dan produk contoh
 - `supabase`: skema database, sudah terpasang. Simpan sebagai cadangan, tidak perlu dijalankan lagi.
 - `.github/workflows/deploy.yml`: penerbitan otomatis (Anda buat di langkah 2)
 

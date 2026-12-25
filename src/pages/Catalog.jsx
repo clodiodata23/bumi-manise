@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../App'
 import Icon from '../components/Icon'
 import ProductCard from '../components/ProductCard'
+import { matches } from '../components/Search'
+import { reveal } from '../lib/motion'
 import { CATEGORIES, categoryName } from '../lib/util'
 
 const SORT = {
@@ -15,17 +17,14 @@ export default function Catalog({ query }) {
   const [sort, setSort] = useState('pilihan')
   const cat = query.get('kategori')
   const q = (query.get('cari') || '').trim()
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-  const list = products
+  const root = useRef(null)
+  useEffect(() => reveal(root.current), [cat, q])
+  const list = matches(products, q)
     .filter((p) => !cat || p.category === cat)
-    .filter((p) => {
-      const text = `${p.name} ${p.material} ${p.description} ${categoryName(p.category)}`.toLowerCase()
-      return words.every((w) => text.includes(w))
-    })
     .sort(SORT[sort][1])
   const title = q ? `Hasil untuk “${q}”` : cat ? categoryName(cat) : 'Semua produk'
   return (
-    <div className="wrap section first">
+    <div className="wrap section first" ref={root}>
       <h1 className="catalog-title">{title}</h1>
       <div className="filters">
         <div className="chips" role="navigation" aria-label="Saring kategori">

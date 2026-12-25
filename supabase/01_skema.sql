@@ -63,7 +63,8 @@ create table public.store_settings (
   payment_info text not null default '',
   announcement text not null default '',
   address      text not null default '',
-  instagram    text not null default ''
+  instagram    text not null default '',
+  hero_image   text
 );
 insert into public.store_settings (id) values (1);
 

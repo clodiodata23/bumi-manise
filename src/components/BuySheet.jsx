@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Stepper, useStore } from '../App'
+import { flyToCart } from '../lib/motion'
 import { go, rupiah } from '../lib/util'
-import { Picture } from './Art'
+import { Picture } from './Picture'
 import Icon from './Icon'
 
 export function Sizes({ product, value, onChange, name }) {
@@ -23,6 +24,7 @@ export default function BuySheet({ product, mode, startQty = 1, onClose }) {
   const [qty, setQty] = useState(startQty)
   useEffect(() => { if (!ref.current.open) ref.current.showModal() }, [])
   const confirm = () => {
+    if (mode === 'cart') flyToCart(ref.current.querySelector('.picture'))
     add(product, size, qty, mode === 'cart')
     onClose()
     if (mode === 'buy') go('/pesan')

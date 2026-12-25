@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useStore } from '../App'
-import { Picture } from '../components/Art'
+import { Picture } from '../components/Picture'
 import Icon from '../components/Icon'
 import { createOrder } from '../lib/api'
-import { rupiah, useStored, waLink } from '../lib/util'
+import { go, remember, rupiah, useStored } from '../lib/util'
 
 const FIELDS = [
   { id: 'name', label: 'Nama penerima', auto: 'name', check: (v) => v.length >= 2, msg: 'Isi nama penerima.' },
@@ -17,13 +17,12 @@ const FIELDS = [
 export default function Checkout() {
   const { lines, total, clearCart, settings, reload } = useStore()
   const [form, setForm] = useStored('bm-alamat', {})
-  const [, setHistory] = useStored('bm-pesanan', [])
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState('')
-  const [done, setDone] = useState(null)
+  const zones = settings.shipping_zones || []
+  const zone = zones.find((z) => z.name === form.zone)
 
-  if (done) return <Done done={done} settings={settings} />
   if (!lines.length) {
     return <div className="wrap section empty"><Icon name="bag" size={56} /><h1>Keranjang masih kosong</h1><p>Pilih produk dulu, lalu kembali ke sini untuk memesan.</p><a className="button" href="#/produk">Lihat produk</a></div>
   }
@@ -32,17 +31,17 @@ export default function Checkout() {
     e.preventDefault()
     const bad = {}
     for (const f of FIELDS) if (f.check && !f.check((form[f.id] || '').trim())) bad[f.id] = f.msg
+    if (zones.length && !zone && form.zone !== 'lain') bad.zone = 'Pilih wilayah pengiriman.'
     setErrors(bad)
     const first = Object.keys(bad)[0]
     if (first) return document.getElementById(first).focus()
     setBusy(true); setFail('')
     try {
-      const order = await createOrder(form, lines)
-      setDone({ ...order, lines, form })
-      setHistory((h) => [{ code: order.code, phone: form.phone, total: order.subtotal, at: Date.now() }, ...h].slice(0, 20))
-      clearCart()
+      const order = await createOrder({ ...form, zone: zone ? zone.name : '' }, lines)
+      remember({ code: order.code, phone: form.phone, total: order.subtotal + (order.shipping || 0), at: Date.now() })
       setForm((f) => ({ ...f, note: '' }))
-      window.scrollTo(0, 0)
+      go(`/cek-pesanan?kode=${order.code}&baru=1`)
+      clearCart()
     } catch (err) {
       setFail(err.message)
       reload()
@@ -70,37 +69,30 @@ export default function Checkout() {
               </div>
             )
           })}
+          {zones.length > 0 && (
+            <div className="field">
+              <label htmlFor="zone">Wilayah pengiriman</label>
+              <select id="zone" value={form.zone || ''} aria-invalid={!!errors.zone} onChange={(e) => { setForm({ ...form, zone: e.target.value }); setErrors({ ...errors, zone: '' }) }}>
+                <option value="" disabled>Pilih wilayah</option>
+                {zones.map((z) => <option key={z.name} value={z.name}>{z.name}, {rupiah(z.price)}</option>)}
+                <option value="lain">Wilayah lain, ongkir dihitung penjual</option>
+              </select>
+              {errors.zone && <span className="error">{errors.zone}</span>}
+            </div>
+          )}
         </div>
         <aside className="summary" aria-label="Ringkasan pesanan">
           <h2><Icon name="bag" />Pesanan Anda</h2>
           <ul>{lines.map((l) => (
             <li key={l.id + l.size}><Picture product={l.product} /><span>{l.product.name}<small>{l.size && `Ukuran ${l.size}, `}{l.qty} barang</small></span><b>{rupiah(l.product.price * l.qty)}</b></li>
           ))}</ul>
-          <p className="muted">Belum termasuk ongkos kirim. Penjual akan mengabari total akhirnya, jadi Anda belum membayar sekarang.</p>
+          <dl className="sums"><div><dt>Subtotal</dt><dd>{rupiah(total)}</dd></div><div><dt>Ongkos kirim</dt><dd>{zone ? rupiah(zone.price) : 'Dihitung penjual'}</dd></div></dl>
+          <p className="muted">{zone ? 'Setelah ini Anda melihat QRIS dan bisa langsung mengirim bukti bayar.' : 'Penjual mengabari ongkos kirim dulu. Anda membayar setelah totalnya pasti.'}</p>
           {fail && <p className="error" role="alert">{fail}</p>}
-          <div className="paybar"><div><span className="muted">Subtotal</span><strong>{rupiah(total)}</strong></div>
+          <div className="paybar"><div><span className="muted">{zone ? 'Total' : 'Subtotal'}</span><strong>{rupiah(total + (zone?.price || 0))}</strong></div>
             <button className="button" disabled={busy}>{busy ? 'Mengirim…' : 'Buat pesanan'}</button></div>
         </aside>
       </form>
     </div>
-  )
-}
-
-function Done({ done, settings }) {
-  const items = done.lines.map((l) => `- ${l.product.name}${l.size ? ` (${l.size})` : ''} x${l.qty}`).join('\n')
-  const wa = waLink(settings.whatsapp, `Halo Bumi Manise, saya sudah memesan.\nKode: ${done.code}\nNama: ${done.form.name}\n${items}\nSubtotal: ${rupiah(done.subtotal)}\nMohon info ongkos kirim dan cara bayar.`)
-  return (
-    <div className="wrap section first"><div className="block done">
-      <span className="big-check"><Icon name="check" size={40} /></span>
-      <h1>Pesanan dibuat</h1>
-      <p>Simpan kode ini untuk mengecek status pesanan.</p>
-      <p className="code">{done.code}</p>
-      <p className="total"><span>Subtotal</span><strong>{rupiah(done.subtotal)}</strong></p>
-      {settings.payment_info && <div className="pay"><h2>Cara bayar</h2><p>{settings.payment_info}</p></div>}
-      {wa
-        ? <><p>Kirim pesan ke penjual supaya ongkos kirim segera dihitung.</p><a className="button" href={wa} target="_blank" rel="noreferrer">Konfirmasi lewat WhatsApp</a></>
-        : <p>Penjual akan menghubungi Anda di {done.form.phone} dengan ongkos kirim dan cara bayar.</p>}
-      <p><a className="link" href={`#/cek-pesanan?kode=${done.code}`}>Cek status pesanan</a></p>
-    </div></div>
   )
 }

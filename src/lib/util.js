@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 export const CATEGORIES = [
-  { id: 'fashion', name: 'Fashion', art: 'shirt', tone: 'laut' },
-  { id: 'daur-ulang', name: 'Daur ulang', art: 'tote', tone: 'daun' },
-  { id: 'kerajinan', name: 'Kerajinan', art: 'basket', tone: 'emas' },
-  { id: 'alami', name: 'Produk alami', art: 'soap', tone: 'krem' },
-  { id: 'rempah', name: 'Rempah Maluku', art: 'jar', tone: 'cengkeh' },
+  { id: 'fashion', name: 'Fashion', photo: 'kemeja' },
+  { id: 'kerajinan', name: 'Kerajinan', photo: 'topi' },
+  { id: 'daur-ulang', name: 'Daur ulang', photo: 'totebag' },
+  { id: 'alami', name: 'Produk alami', photo: 'sabun' },
+  { id: 'rempah', name: 'Rempah Maluku', photo: 'cengkeh' },
 ]
 export const categoryName = (id) => CATEGORIES.find((c) => c.id === id)?.name || id
 
 export const STATUS = {
-  baru: 'Menunggu konfirmasi',
+  baru: 'Menunggu pembayaran',
+  dicek: 'Pembayaran dicek',
   dibayar: 'Sudah dibayar',
   dikirim: 'Sedang dikirim',
   selesai: 'Selesai',
@@ -33,19 +35,54 @@ const parse = () => {
 export const go = (to) => { location.hash = to }
 let moves = 0
 export const goBack = () => (moves > 0 ? history.back() : go('/'))
+
+// Gambar produk yang sama disambungkan antar halaman, jadi terlihat membesar atau mengecil.
+const slugOf = (path) => (/^\/produk\/./.test(path) ? path.split('/')[2] : null)
+const cardPicture = (slug) => [...document.querySelectorAll('.card > a')].find((a) => {
+  const b = a.getBoundingClientRect()
+  return a.getAttribute('href') === `#/produk/${slug}` && b.bottom > 0 && b.top < innerHeight
+})?.querySelector('.picture')
+
 export function useRoute() {
   const [route, setRoute] = useState(parse)
   useEffect(() => {
     let last = route.path
+    const trail = [location.hash]
+    const scrolls = {}
+    let y = 0
+    const track = () => { y = scrollY }
     const on = () => {
       moves++
       const next = parse()
-      if (next.path !== last) window.scrollTo(0, 0)
+      if (next.path === last) { trail[trail.length - 1] = location.hash; return setRoute(next) }
+      const from = last
       last = next.path
-      setRoute(next)
+      scrolls[from] = y
+      const back = trail.length > 1 && trail[trail.length - 2] === location.hash
+      if (back) trail.pop()
+      else trail.push(location.hash)
+      const update = () => {
+        flushSync(() => setRoute(next))
+        window.scrollTo(0, back ? scrolls[next.path] || 0 : 0)
+      }
+      if (!document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return update()
+      const opening = slugOf(next.path)
+      const closing = slugOf(from)
+      let named = opening && !closing ? cardPicture(opening) : null
+      if (named) named.style.viewTransitionName = 'produk'
+      const t = document.startViewTransition(() => {
+        if (named) named.style.viewTransitionName = ''
+        update()
+        named = closing && !opening ? cardPicture(closing) : null
+        if (named) named.style.viewTransitionName = 'produk'
+      })
+      t.ready.catch(() => {})
+      t.finished.catch(() => {}).then(() => { if (named) named.style.viewTransitionName = '' })
     }
+    history.scrollRestoration = 'manual'
+    addEventListener('scroll', track, { passive: true })
     addEventListener('hashchange', on)
-    return () => removeEventListener('hashchange', on)
+    return () => { removeEventListener('hashchange', on); removeEventListener('scroll', track) }
   }, [])
   return route
 }
@@ -58,4 +95,12 @@ export function useStored(key, initial) {
     try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* penyimpanan browser dimatikan */ }
   }, [key, value])
   return [value, setValue]
+}
+
+// Pesanan yang pernah dibuat di perangkat ini, supaya pembeli tidak perlu mengetik kode lagi.
+export function remember(order) {
+  try {
+    const old = JSON.parse(localStorage.getItem('bm-pesanan')) || []
+    localStorage.setItem('bm-pesanan', JSON.stringify([order, ...old].slice(0, 20)))
+  } catch { /* penyimpanan browser dimatikan */ }
 }

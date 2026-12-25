@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { NotFound, Stepper, useStore } from '../App'
-import { Picture } from '../components/Art'
+import { Picture } from '../components/Picture'
 import { Sizes } from '../components/BuySheet'
 import Icon from '../components/Icon'
 import ProductCard from '../components/ProductCard'
+import { flyToCart, zoomProps } from '../lib/motion'
 import { categoryName, go, rupiah, waLink } from '../lib/util'
 
 export default function Product({ slug }) {
@@ -18,6 +19,7 @@ export default function Product({ slug }) {
   const wa = waLink(settings.whatsapp, `Halo Bumi Manise, saya mau bertanya tentang ${product.name}.`)
   const buy = (mode) => {
     if (needsSize && !size) return choose(product, mode, qty)
+    if (mode === 'cart') flyToCart(document.querySelector('.detail > .picture'))
     add(product, size, qty, mode === 'cart')
     if (mode === 'buy') go('/pesan')
   }
@@ -31,15 +33,15 @@ export default function Product({ slug }) {
         <a href={`#/produk?kategori=${product.category}`}>{categoryName(product.category)}</a>
       </nav>
       <div className="detail">
-        <Picture product={product} eager />
+        <Picture product={product} eager {...zoomProps} />
         <div className="detail-info">
           <section className="block">
-            <p className="price">{rupiah(product.price)}</p>
-            <h1>{product.name}</h1>
+            <div className="title-row"><h1>{product.name}</h1><p className="price">{rupiah(product.price)}</p></div>
             <p className="chips-row">
               <span className="tag">{categoryName(product.category)}</span>
               {sold ? <span className="tag grey">Stok habis</span> : product.stock <= 10 ? <span className="tag red">Tersisa {product.stock}</span> : <span className="tag">Stok {product.stock}</span>}
             </p>
+            {product.description && <p className="desc">{product.description}</p>}
           </section>
           {!sold && (
             <section className="block">
@@ -57,12 +59,11 @@ export default function Product({ slug }) {
             )}
           </div>
           <section className="block">
-            <h2>Tentang produk</h2>
-            {product.description && <p className="desc">{product.description}</p>}
+            <h2>Rincian</h2>
             <dl className="facts">
               {product.material && <div><dt>Bahan</dt><dd>{product.material}</dd></div>}
               {product.care && <div><dt>Perawatan</dt><dd>{product.care}</dd></div>}
-              <div><dt>Pengiriman</dt><dd>Ongkos kirim dikabari penjual lewat WhatsApp sebelum Anda membayar.</dd></div>
+              <div><dt>Pengiriman</dt><dd>Ongkos kirim terlihat sebelum Anda membayar.</dd></div>
             </dl>
           </section>
         </div>

@@ -17,6 +17,11 @@ const P = {
   wallet: 'M3 7h16a2 2 0 0 1 2 2v9H5a2 2 0 0 1-2-2ZM3 7l12-3v3M16 13h.01',
   alert: 'M12 4 2.500 20h19ZM12 10v4M12 17h.01',
   pin: 'M12 21s7-6.500 7-12A7 7 0 0 0 5 9c0 5.500 7 12 7 12ZM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5Z',
+  copy: 'M9 9h11v11H9ZM5 15H4V4h11v1',
+  image: 'M4 5h16v14H4ZM4 16l5-5 4 4 3-3 4 4M15.500 9h.01',
+  down: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  pause: 'M9 6v12M15 6v12',
+  play: 'M8 5l11 7-11 7Z',
   check: 'M5 12.5 10 17 19 7',
 }
 export default function Icon({ name, size = 22 }) {
