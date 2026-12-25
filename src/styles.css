@@ -302,3 +302,17 @@ select, .field input, .field textarea, .order-edit input { min-height: 46px; bor
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation: none !important; transition: none !important; }
 }
+
+/* Tanda berhasil atau gagal di halaman admin */
+.toast-area { position: fixed; inset: 88px 16px auto; z-index: 30; display: grid; justify-items: center; pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 10px; max-width: 520px; padding: 14px 20px; border-radius: 12px; background: var(--hutan); color: #fff; font-weight: 650; box-shadow: 0 6px 24px rgb(6 40 24 / .35); animation: toast .2s ease-out; }
+.toast svg { flex: none; }
+.toast.bad { background: #a02d23; }
+@keyframes toast { from { transform: translateY(-16px); opacity: 0; } }
+@media (max-width: 680px) {
+  .admin .header-row { gap: 8px; }
+  .admin .tabs { gap: 0; }
+  .admin .tabs button { padding: 10px 7px; font-size: .9rem; }
+  .admin .header .button.small { padding-inline: 10px; }
+  .toast-area { top: 74px; }
+}

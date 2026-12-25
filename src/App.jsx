@@ -25,7 +25,7 @@ export default function App() {
     setState((s) => ({ ...s, status: s.products.length ? 'ready' : 'loading' }))
     loadStore()
       .then((d) => setState({ status: 'ready', ...d }))
-      .catch((e) => setState((s) => ({ ...s, status: 'error', error: e.message })))
+      .catch((e) => setState((s) => (s.products.length ? s : { ...s, status: 'error', error: e.message })))
   }, [])
   useEffect(reload, [reload])
 

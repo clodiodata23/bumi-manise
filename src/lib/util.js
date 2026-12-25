@@ -21,7 +21,7 @@ const idr = new Intl.NumberFormat('id-ID')
 export const rupiah = (n) => 'Rp' + idr.format(n || 0)
 
 export const waLink = (number, text) => {
-  const n = String(number || '').replace(/\D/g, '').replace(/^0/, '62')
+  const n = String(number || '').replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628')
   return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null
 }
 

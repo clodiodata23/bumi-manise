@@ -112,10 +112,10 @@ create policy "admin lihat pesanan"   on public.orders for select to authenticat
 create policy "admin ubah pesanan"    on public.orders for update to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
 create policy "admin lihat isi pesanan" on public.order_items for select to authenticated using ((select private.is_admin()));
 
--- ---------- Nomor HP: 0812... / +62 812... menjadi 62812... ----------
+-- ---------- Nomor HP: 0812... / 812... / +62 812... menjadi 62812... ----------
 create function private.clean_phone(p text) returns text
 language sql immutable set search_path = '' as $$
-  select regexp_replace(regexp_replace(coalesce(p,''), '\D', '', 'g'), '^0', '62');
+  select regexp_replace(regexp_replace(regexp_replace(coalesce(p,''), '\D', '', 'g'), '^0', '62'), '^8', '628');
 $$;
 
 -- ---------- Membuat pesanan ----------
