@@ -2,9 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { createClient } from '@supabase/supabase-js'
 import mark from '../assets/mark.webp'
 import { DEMO, SUPABASE_KEY, SUPABASE_URL } from '../lib/api'
-import { CATEGORIES, categoryName, rupiah, STATUS, waLink } from '../lib/util'
+import { CATEGORIES, rupiah, STATUS, waLink } from '../lib/util'
 import { ART_TYPES, Picture } from '../components/Art'
 import Icon from '../components/Icon'
+import samples from '../lib/contoh.json'
 
 const db = createClient(SUPABASE_URL, SUPABASE_KEY)
 // Pesan galat dari server diterjemahkan supaya jelas apa yang harus dilakukan.
@@ -31,7 +32,9 @@ const ART_NAMES = { shirt: 'Kemeja', tee: 'Kaos', tote: 'Totebag', basket: 'Tas 
 export default function Admin({ onChanged }) {
   const [who, setWho] = useState('loading') // loading | out | denied | error | admin
   const [email, setEmail] = useState('')
-  const [tab, setTab] = useState('pesanan')
+  const [tab, setTab] = useState('ringkasan')
+  const [preset, setPreset] = useState('')
+  const open = (id, filter = '') => { setPreset(filter); setTab(id); window.scrollTo(0, 0) }
   const [toast, setToast] = useState(null)
   const timer = useRef()
   const notify = useCallback((text, bad = false) => {
@@ -58,16 +61,18 @@ export default function Admin({ onChanged }) {
 
   return (
     <Notify.Provider value={notify}>
-    <div className="admin">
+    <div className={who === 'admin' ? 'admin in' : 'admin'}>
       <header className="header"><div className="wrap header-row">
         <a className="brand" href="#/"><img src={mark} alt="" width="42" height="50" /><span>Admin<br />toko</span></a>
         {who === 'admin' && (
           <nav className="tabs" aria-label="Bagian admin">
-            {[['pesanan', 'Pesanan'], ['produk', 'Produk'], ['toko', 'Info toko']].map(([id, n]) => (
-              <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{n}</button>
+            {[['ringkasan', 'Ringkasan', 'chart'], ['pesanan', 'Pesanan', 'box'], ['produk', 'Produk', 'grid'], ['toko', 'Info toko', 'store']].map(([id, n, icon]) => (
+              <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => open(id)}><i><Icon name={icon} /></i>{n}</button>
             ))}
           </nav>
         )}
+ <span className="grow" />
+        {who === 'admin' && <a className="button text small" href="#/">Lihat toko</a>}
         {(who === 'admin' || who === 'denied') && <button className="button outline small" onClick={() => db.auth.signOut()}>Keluar</button>}
       </div></header>
       <main className="wrap section first">
@@ -76,7 +81,8 @@ export default function Admin({ onChanged }) {
         {who === 'out' && <Login />}
         {who === 'error' && <div className="empty"><h1>Belum bisa memeriksa akun</h1><p>Periksa internet lalu muat ulang halaman ini.</p><button className="button" onClick={() => location.reload()}>Muat ulang</button></div>}
         {who === 'denied' && <div className="empty"><h1>Akun ini belum menjadi admin</h1><p>{email} sudah masuk, tetapi belum terdaftar sebagai admin toko. Ikuti langkah “Membuat admin” di PANDUAN.md.</p></div>}
-        {who === 'admin' && tab === 'pesanan' && <Orders />}
+        {who === 'admin' && tab === 'ringkasan' && <Dashboard open={open} />}
+        {who === 'admin' && tab === 'pesanan' && <Orders preset={preset} />}
         {who === 'admin' && tab === 'produk' && <Products onChanged={onChanged} />}
         {who === 'admin' && tab === 'toko' && <Settings onChanged={onChanged} />}
       </main>
@@ -100,7 +106,8 @@ function Login() {
     if (error) setError(error.code === 'invalid_credentials' ? 'Email atau kata sandi salah.' : 'Belum bisa masuk. Periksa internet lalu coba lagi.')
   }
   return (
-    <form className="fields login" onSubmit={submit}>
+    <form className="fields block login" onSubmit={submit}>
+      <img src={mark} alt="" width="58" height="70" />
       <h1>Masuk admin</h1>
       <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" required autoComplete="username" /></div>
       <div className="field"><label htmlFor="password">Kata sandi</label><input id="password" name="password" type="password" required autoComplete="current-password" /></div>
@@ -112,11 +119,56 @@ function Login() {
 
 const blurOnEnter = (e) => { if (e.key === 'Enter') e.currentTarget.blur() }
 
-function Orders() {
+const NEXT = { baru: ['dibayar', 'Tandai sudah dibayar'], dibayar: ['dikirim', 'Tandai dikirim'], dikirim: ['selesai', 'Tandai selesai'] }
+const waktu = (d) => new Date(d).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+const isSample = (p) => samples.some((c) => c.slug === p.slug && c.name === p.name && !p.image_url)
+
+function Dashboard({ open }) {
+  const [d, setD] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const since = new Date(Date.now() - 30 * 864e5).toISOString()
+    Promise.all([
+      run(db.from('orders').select('id, code, customer_name, status, subtotal, shipping, created_at').order('created_at', { ascending: false }).limit(1000)),
+      run(db.from('products').select('*').order('stock')),
+      run(db.from('store_settings').select('*').eq('id', 1).single()),
+    ]).then(([orders, products, shop]) => setD({ orders, products, shop, sales: orders.filter((o) => o.created_at > since && ['dibayar', 'dikirim', 'selesai'].includes(o.status)) })).catch((e) => setError(e.message))
+  }, [])
+  if (!d) return error ? <p className="error status" role="alert">{error}</p> : <p className="status">Memuat ringkasan…</p>
+  const num = (s) => d.orders.filter((o) => o.status === s).length
+  const low = d.products.filter((p) => p.active && p.stock <= 5)
+  const sample = d.products.filter((p) => p.active && isSample(p)).length
+  const todo = [
+    !d.shop.whatsapp && ['Isi nomor WhatsApp supaya pembeli bisa menghubungi Anda', 'toko'],
+    !d.shop.payment_info && ['Isi cara bayar yang dilihat pembeli', 'toko'],
+    sample > 0 && [`${sample} produk contoh masih dijual. Ganti dengan produk asli.`, 'produk'],
+  ].filter(Boolean)
+  return (
+    <>
+      <h1>Ringkasan</h1>
+      {todo.length > 0 && <ul className="todo">{todo.map(([t, to]) => <li key={t}><button onClick={() => open(to)}><Icon name="alert" /><span>{t}</span><Icon name="next" size={20} /></button></li>)}</ul>}
+      <div className="stats">
+        <button className={num('baru') ? 'stat hot' : 'stat'} onClick={() => open('pesanan', 'baru')}><Icon name="chat" /><strong>{num('baru')}</strong><span>Pesanan baru</span></button>
+        <button className="stat" onClick={() => open('pesanan', 'dibayar')}><Icon name="truck" /><strong>{num('dibayar')}</strong><span>Perlu dikirim</span></button>
+        <button className="stat" onClick={() => open('produk')}><Icon name="box" /><strong>{low.length}</strong><span>Stok 5 atau kurang</span></button>
+        <div className="stat wide"><Icon name="wallet" /><strong>{rupiah(d.sales.reduce((s, o) => s + o.subtotal, 0))}</strong><span>Penjualan 30 hari, {d.sales.length} pesanan dibayar</span></div>
+      </div>
+      <section className="block">
+        <div className="heading"><h2>Pesanan terbaru</h2><button className="link" onClick={() => open('pesanan')}>Lihat semua</button></div>
+        {d.orders.length ? <ul className="recent">{d.orders.slice(0, 5).map((o) => (
+          <li key={o.id}><div><strong>{o.customer_name}</strong><span className="muted">{waktu(o.created_at)}</span></div><b>{rupiah(o.subtotal + (o.shipping || 0))}</b><span className={`tag s-${o.status}`}>{STATUS[o.status]}</span></li>
+        ))}</ul> : <p className="muted">Belum ada pesanan. Bagikan alamat toko ke calon pembeli.</p>}
+      </section>
+    </>
+  )
+}
+
+function Orders({ preset }) {
   const notify = useNotify()
   const [orders, setOrders] = useState(null)
   const [error, setError] = useState('')
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState(preset)
+  useEffect(() => setFilter(preset), [preset])
   const load = useCallback(() => run(db.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(200)).then(setOrders).catch((e) => setError(e.message)), [])
   useEffect(() => { load() }, [load])
   const save = async (id, patch, done) => {
@@ -127,30 +179,35 @@ function Orders() {
   const list = orders.filter((o) => !filter || o.status === filter)
   return (
     <>
-      <div className="heading"><h1>Pesanan</h1>
-        <label className="sort">Status<select value={filter} onChange={(e) => setFilter(e.target.value)}><option value="">Semua</option>{Object.entries(STATUS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+      <h1>Pesanan</h1>
+      <div className="chips" role="group" aria-label="Saring status">
+        {[['', 'Semua'], ...Object.entries(STATUS)].map(([k, n]) => (
+          <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{n} <small>{k ? orders.filter((o) => o.status === k).length : orders.length}</small></button>
+        ))}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      {!list.length && <p className="empty">Belum ada pesanan. Pesanan baru muncul di sini.</p>}
+      {!list.length && <div className="empty"><Icon name="box" size={56} /><p>{orders.length ? 'Tidak ada pesanan dengan status ini.' : 'Belum ada pesanan. Pesanan baru muncul di sini.'}</p></div>}
       <div className="orders">
-        {list.map((o) => (
-          <article key={o.id} className="order">
-            <div>
-              <h2>{o.customer_name}</h2>
-              <p className="muted">{o.code}, {new Date(o.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</p>
-              <p>{o.address}, {o.city} {o.postal_code}</p>
-              {o.note && <p>Catatan: {o.note}</p>}
-              <a className="link" target="_blank" rel="noreferrer" href={waLink(o.phone, `Halo ${o.customer_name}, terima kasih sudah memesan di Bumi Manise (${o.code}). ${o.shipping == null ? '' : `Total dengan ongkos kirim: ${rupiah(o.subtotal + o.shipping)}.`}`)}>Chat {o.phone}</a>
-            </div>
-            <ul className="plain">{o.order_items.map((i) => <li key={i.id}><span>{i.name}{i.size && ` (${i.size})`} x{i.qty}</span><b>{rupiah(i.price * i.qty)}</b></li>)}
-              <li><span>Total</span><b>{rupiah(o.subtotal + (o.shipping || 0))}</b></li></ul>
-            <div className="order-edit">
-              <label>Status<select value={o.status} onChange={(e) => save(o.id, { status: e.target.value }, `Status diubah: ${STATUS[e.target.value]}`)}>{Object.entries(STATUS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
-              <label>Ongkos kirim (Rp)<input type="number" min="0" defaultValue={o.shipping ?? ''} onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(0, Math.round(+e.target.value)); if (v !== o.shipping) save(o.id, { shipping: v }, 'Ongkos kirim tersimpan') }} onKeyDown={blurOnEnter} /></label>
-              <label>Nomor resi<input defaultValue={o.tracking_no} onBlur={(e) => e.target.value !== o.tracking_no && save(o.id, { tracking_no: e.target.value.trim() }, 'Nomor resi tersimpan')} onKeyDown={blurOnEnter} /></label>
-            </div>
-          </article>
-        ))}
+        {list.map((o) => {
+          const next = NEXT[o.status]
+          return (
+            <article key={o.id} className="order block">
+              <div className="order-head"><div><h2>{o.customer_name}</h2><span className="muted">{o.code}, {waktu(o.created_at)}</span></div><span className={`tag s-${o.status}`}>{STATUS[o.status]}</span></div>
+              <ul className="plain">{o.order_items.map((i) => <li key={i.id}><span>{i.name}{i.size && ` (${i.size})`} x{i.qty}</span><b>{rupiah(i.price * i.qty)}</b></li>)}
+                <li><span>{o.shipping == null ? 'Total, belum ongkir' : 'Total dengan ongkir'}</span><b>{rupiah(o.subtotal + (o.shipping || 0))}</b></li></ul>
+              <p className="address"><Icon name="pin" size={20} /><span>{o.address}, {o.city} {o.postal_code}{o.note && <em>Catatan: {o.note}</em>}</span></p>
+              <div className="order-edit">
+                <label>Ongkos kirim (Rp)<input type="number" min="0" inputMode="numeric" defaultValue={o.shipping ?? ''} onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(0, Math.round(+e.target.value)); if (v !== o.shipping) save(o.id, { shipping: v }, 'Ongkos kirim tersimpan') }} onKeyDown={blurOnEnter} /></label>
+                <label>Nomor resi<input defaultValue={o.tracking_no} onBlur={(e) => e.target.value.trim() !== o.tracking_no && save(o.id, { tracking_no: e.target.value.trim() }, 'Nomor resi tersimpan')} onKeyDown={blurOnEnter} /></label>
+                <label>Status<select value={o.status} onChange={(e) => save(o.id, { status: e.target.value }, `Status diubah: ${STATUS[e.target.value]}`)}>{Object.entries(STATUS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+              </div>
+              <div className="order-actions">
+                <a className="button outline" target="_blank" rel="noreferrer" href={waLink(o.phone, `Halo ${o.customer_name}, terima kasih sudah memesan di Bumi Manise (${o.code}). ${o.shipping == null ? '' : `Total dengan ongkos kirim: ${rupiah(o.subtotal + o.shipping)}.`}`)}><Icon name="chat" size={20} />Chat pembeli</a>
+                {next && <button className="button" onClick={() => save(o.id, { status: next[0] }, `Status diubah: ${STATUS[next[0]]}`)}>{next[1]}</button>}
+              </div>
+            </article>
+          )
+        })}
       </div>
     </>
   )
@@ -160,21 +217,32 @@ const BLANK = { name: '', category: 'fashion', price: '', stock: 1, sizes: [], d
 
 function Products({ onChanged }) {
   const [rows, setRows] = useState(null)
-  const [edit, setEdit] = useState(null)
+  const [edit, setEditing] = useState(null)
+  const [q, setQ] = useState('')
+  const notify = useNotify()
+  const setEdit = (p) => { setEditing(p); window.scrollTo(0, 0) }
   const [error, setError] = useState('')
   const load = useCallback(() => run(db.from('products').select('*').order('created_at', { ascending: false }).order('name')).then(setRows).catch((e) => setError(e.message)), [])
   useEffect(() => { load() }, [load])
   const refresh = () => { load(); onChanged() }
   if (edit) return <ProductForm initial={edit} onDone={(changed) => { setEdit(null); if (changed) refresh() }} />
   if (!rows) return <p className="status">{error || 'Memuat produk…'}</p>
+  const list = rows.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const toggle = async (p) => {
+    try { await change(db.from('products').update({ active: !p.active }).eq('id', p.id)); notify(p.active ? 'Produk disembunyikan' : 'Produk ditampilkan') } catch (e) { notify(e.message, true) }
+    refresh()
+  }
   return (
     <>
-      <div className="heading"><h1>Produk</h1><button className="button" onClick={() => setEdit(BLANK)}>Tambah produk</button></div>
-      <ul className="rows">
-        {rows.map((p) => (
-          <li key={p.id}><Picture product={p} />
-            <div><strong>{p.name}</strong><span className="muted">{categoryName(p.category)}, stok {p.stock}{!p.active && ', disembunyikan'}</span></div>
-            <b>{rupiah(p.price)}</b>
+      <div className="heading"><h1>Produk</h1><button className="button fab" onClick={() => setEdit(BLANK)}><Icon name="plus" size={20} />Tambah produk</button></div>
+      <label className="search solo"><Icon name="search" size={20} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama produk" aria-label="Cari nama produk" /></label>
+      {!list.length && <p className="empty">{rows.length ? 'Tidak ada produk yang cocok.' : 'Belum ada produk. Klik Tambah produk untuk mulai.'}</p>}
+      <ul className="rows block">
+        {list.map((p) => (
+          <li key={p.id} className={p.active ? '' : 'off'}><Picture product={p} />
+            <div><strong>{p.name}</strong><span>{rupiah(p.price)}</span>
+              <span className="chips-row"><span className={p.stock <= 5 ? 'tag red' : 'tag'}>Stok {p.stock}</span>{!p.active && <span className="tag grey">Disembunyikan</span>}{isSample(p) && <span className="tag gold">Contoh</span>}</span></div>
+            <label className="switch"><input type="checkbox" role="switch" checked={p.active} onChange={() => toggle(p)} aria-label={`Tampilkan ${p.name} di toko`} /><span /></label>
             <button className="button outline small" onClick={() => setEdit(p)} aria-label={`Ubah ${p.name}`}>Ubah</button>
           </li>
         ))}
@@ -235,7 +303,7 @@ function ProductForm({ initial, onDone }) {
     try { await change(db.from('products').delete().eq('id', p.id)); notify('Produk dihapus'); onDone(true) } catch (err) { setError(err.message) }
   }
   return (
-    <form className="fields product-form" onSubmit={save}>
+    <form className="fields block product-form" onSubmit={save}>
       <h1>{p.id ? 'Ubah produk' : 'Tambah produk'}</h1>
       <div className="photo"><Picture product={{ ...p, name: p.name || 'Foto produk' }} />
         <div className="field"><label htmlFor="foto">Foto produk</label><input id="foto" type="file" accept="image/*" onChange={upload} />
@@ -290,7 +358,7 @@ function Settings({ onChanged }) {
     setBusy(false)
   }
   return (
-    <form className="fields product-form" onSubmit={save} noValidate>
+    <form className="fields block product-form" onSubmit={save} noValidate>
       <h1>Info toko</h1>
       {SETTINGS.map(([k, n, hint, area]) => {
         const Tag = area ? 'textarea' : 'input'

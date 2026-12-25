@@ -1,75 +1,74 @@
 import { useState } from 'react'
 import { NotFound, Stepper, useStore } from '../App'
 import { Picture } from '../components/Art'
+import { Sizes } from '../components/BuySheet'
+import Icon from '../components/Icon'
 import ProductCard from '../components/ProductCard'
-import { categoryName, go, rupiah } from '../lib/util'
+import { categoryName, go, rupiah, waLink } from '../lib/util'
 
 export default function Product({ slug }) {
-  const { products, add } = useStore()
+  const { products, settings, add, choose } = useStore()
   const product = products.find((p) => p.slug === slug)
   const [size, setSize] = useState('')
   const [qty, setQty] = useState(1)
-  const [warn, setWarn] = useState(false)
   if (!product) return <NotFound />
 
   const needsSize = product.sizes.length > 0
   const sold = product.stock < 1
-  const buy = (direct) => {
-    if (needsSize && !size) {
-      setWarn(true)
-      document.getElementById('ukuran')?.scrollIntoView({ block: 'center' })
-      return
-    }
-    add(product, size, qty, !direct)
-    if (direct) go('/pesan')
+  const wa = waLink(settings.whatsapp, `Halo Bumi Manise, saya mau bertanya tentang ${product.name}.`)
+  const buy = (mode) => {
+    if (needsSize && !size) return choose(product, mode, qty)
+    add(product, size, qty, mode === 'cart')
+    if (mode === 'buy') go('/pesan')
   }
   const related = products.filter((p) => p.id !== product.id)
-    .sort((a, b) => (b.category === product.category) - (a.category === product.category)).slice(0, 4)
+    .sort((a, b) => (b.category === product.category) - (a.category === product.category)).slice(0, 5)
 
   return (
-    <div className="wrap section first">
+    <div className="wrap product-page">
       <nav className="crumbs" aria-label="Lokasi halaman">
-        <a href="#/produk">Produk</a><span aria-hidden="true">/</span>
+        <a href="#/produk">Produk</a><Icon name="next" size={16} />
         <a href={`#/produk?kategori=${product.category}`}>{categoryName(product.category)}</a>
       </nav>
       <div className="detail">
         <Picture product={product} eager />
         <div className="detail-info">
-          <h1>{product.name}</h1>
-          <p className="price">{rupiah(product.price)}</p>
-          <p>{product.description}</p>
-          {needsSize && (
-            <fieldset id="ukuran" className="sizes">
-              <legend>Ukuran</legend>
-              {product.sizes.map((s) => (
-                <label key={s}><input type="radio" name="ukuran" checked={size === s} onChange={() => { setSize(s); setWarn(false) }} /><span>{s}</span></label>
-              ))}
-              {warn && <p className="error" role="alert">Pilih ukuran dulu.</p>}
-            </fieldset>
-          )}
+          <section className="block">
+            <p className="price">{rupiah(product.price)}</p>
+            <h1>{product.name}</h1>
+            <p className="chips-row">
+              <span className="tag">{categoryName(product.category)}</span>
+              {sold ? <span className="tag grey">Stok habis</span> : product.stock <= 10 ? <span className="tag red">Tersisa {product.stock}</span> : <span className="tag">Stok {product.stock}</span>}
+            </p>
+          </section>
           {!sold && (
-            <div className="qty-row">
-              <Stepper value={qty} max={Math.min(product.stock, 99)} onChange={setQty} name={product.name} />
-              <span className="muted">{product.stock <= 5 ? `Tinggal ${product.stock}` : `Stok ${product.stock}`}</span>
-            </div>
+            <section className="block">
+              {needsSize && <Sizes product={product} value={size} onChange={setSize} name="ukuran" />}
+              <div className="sheet-qty"><span>Jumlah</span><Stepper value={qty} max={Math.min(product.stock, 99)} onChange={setQty} name={product.name} /></div>
+            </section>
           )}
           <div className="buybar">
-            {sold ? <button className="button wide" disabled>Stok habis</button> : (
+            {wa && <a className="button outline chat" href={wa} target="_blank" rel="noreferrer" aria-label="Tanya penjual lewat WhatsApp"><Icon name="chat" /></a>}
+            {sold ? <button className="button" disabled>Stok habis</button> : (
               <>
-                <button className="button outline" onClick={() => buy(false)}>Tambah ke keranjang</button>
-                <button className="button" onClick={() => buy(true)}>Beli sekarang</button>
+                <button className="button outline" onClick={() => buy('cart')} aria-label="Tambah ke keranjang"><Icon name="plus" size={18} />Keranjang</button>
+                <button className="button" onClick={() => buy('buy')}>Beli sekarang</button>
               </>
             )}
           </div>
-          <dl className="facts">
-            {product.material && <div><dt>Bahan</dt><dd>{product.material}</dd></div>}
-            {product.care && <div><dt>Perawatan</dt><dd>{product.care}</dd></div>}
-            <div><dt>Pengiriman</dt><dd>Ongkos kirim dikabari penjual lewat WhatsApp sebelum Anda membayar.</dd></div>
-          </dl>
+          <section className="block">
+            <h2>Tentang produk</h2>
+            {product.description && <p className="desc">{product.description}</p>}
+            <dl className="facts">
+              {product.material && <div><dt>Bahan</dt><dd>{product.material}</dd></div>}
+              {product.care && <div><dt>Perawatan</dt><dd>{product.care}</dd></div>}
+              <div><dt>Pengiriman</dt><dd>Ongkos kirim dikabari penjual lewat WhatsApp sebelum Anda membayar.</dd></div>
+            </dl>
+          </section>
         </div>
       </div>
       {related.length > 0 && (
-        <section className="section" aria-labelledby="lainnya">
+        <section className="related" aria-labelledby="lainnya">
           <h2 id="lainnya">Produk lainnya</h2>
           <div className="grid">{related.map((p) => <ProductCard key={p.id} product={p} />)}</div>
         </section>

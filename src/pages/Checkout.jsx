@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../App'
 import { Picture } from '../components/Art'
+import Icon from '../components/Icon'
 import { createOrder } from '../lib/api'
 import { rupiah, useStored, waLink } from '../lib/util'
 
@@ -16,6 +17,7 @@ const FIELDS = [
 export default function Checkout() {
   const { lines, total, clearCart, settings, reload } = useStore()
   const [form, setForm] = useStored('bm-alamat', {})
+  const [, setHistory] = useStored('bm-pesanan', [])
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState('')
@@ -23,7 +25,7 @@ export default function Checkout() {
 
   if (done) return <Done done={done} settings={settings} />
   if (!lines.length) {
-    return <div className="wrap section empty"><h1>Keranjang masih kosong</h1><p>Pilih produk dulu, lalu kembali ke sini untuk memesan.</p><a className="button" href="#/produk">Lihat produk</a></div>
+    return <div className="wrap section empty"><Icon name="bag" size={56} /><h1>Keranjang masih kosong</h1><p>Pilih produk dulu, lalu kembali ke sini untuk memesan.</p><a className="button" href="#/produk">Lihat produk</a></div>
   }
 
   const submit = async (e) => {
@@ -37,6 +39,7 @@ export default function Checkout() {
     try {
       const order = await createOrder(form, lines)
       setDone({ ...order, lines, form })
+      setHistory((h) => [{ code: order.code, phone: form.phone, total: order.subtotal, at: Date.now() }, ...h].slice(0, 20))
       clearCart()
       setForm((f) => ({ ...f, note: '' }))
       window.scrollTo(0, 0)
@@ -50,9 +53,10 @@ export default function Checkout() {
 
   return (
     <div className="wrap section first">
-      <h1>Pemesanan</h1>
+      <h1 className="page-title">Pemesanan</h1>
       <form className="checkout" onSubmit={submit} noValidate>
-        <div className="fields">
+        <div className="fields block">
+          <h2><Icon name="pin" />Alamat kirim</h2>
           {FIELDS.map((f) => {
             const Tag = f.area ? 'textarea' : 'input'
             const help = errors[f.id] || f.hint
@@ -68,14 +72,14 @@ export default function Checkout() {
           })}
         </div>
         <aside className="summary" aria-label="Ringkasan pesanan">
-          <h2>Ringkasan</h2>
+          <h2><Icon name="bag" />Pesanan Anda</h2>
           <ul>{lines.map((l) => (
             <li key={l.id + l.size}><Picture product={l.product} /><span>{l.product.name}<small>{l.size && `Ukuran ${l.size}, `}{l.qty} barang</small></span><b>{rupiah(l.product.price * l.qty)}</b></li>
           ))}</ul>
-          <p className="total"><span>Subtotal</span><strong>{rupiah(total)}</strong></p>
           <p className="muted">Belum termasuk ongkos kirim. Penjual akan mengabari total akhirnya, jadi Anda belum membayar sekarang.</p>
           {fail && <p className="error" role="alert">{fail}</p>}
-          <button className="button wide" disabled={busy}>{busy ? 'Mengirim pesanan…' : 'Buat pesanan'}</button>
+          <div className="paybar"><div><span className="muted">Subtotal</span><strong>{rupiah(total)}</strong></div>
+            <button className="button" disabled={busy}>{busy ? 'Mengirim…' : 'Buat pesanan'}</button></div>
         </aside>
       </form>
     </div>
@@ -86,7 +90,8 @@ function Done({ done, settings }) {
   const items = done.lines.map((l) => `- ${l.product.name}${l.size ? ` (${l.size})` : ''} x${l.qty}`).join('\n')
   const wa = waLink(settings.whatsapp, `Halo Bumi Manise, saya sudah memesan.\nKode: ${done.code}\nNama: ${done.form.name}\n${items}\nSubtotal: ${rupiah(done.subtotal)}\nMohon info ongkos kirim dan cara bayar.`)
   return (
-    <div className="wrap section first done">
+    <div className="wrap section first"><div className="block done">
+      <span className="big-check"><Icon name="check" size={40} /></span>
       <h1>Pesanan dibuat</h1>
       <p>Simpan kode ini untuk mengecek status pesanan.</p>
       <p className="code">{done.code}</p>
@@ -96,6 +101,6 @@ function Done({ done, settings }) {
         ? <><p>Kirim pesan ke penjual supaya ongkos kirim segera dihitung.</p><a className="button" href={wa} target="_blank" rel="noreferrer">Konfirmasi lewat WhatsApp</a></>
         : <p>Penjual akan menghubungi Anda di {done.form.phone} dengan ongkos kirim dan cara bayar.</p>}
       <p><a className="link" href={`#/cek-pesanan?kode=${done.code}`}>Cek status pesanan</a></p>
-    </div>
+    </div></div>
   )
 }

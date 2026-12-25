@@ -31,11 +31,14 @@ const parse = () => {
   return { path, parts: path.split('/').filter(Boolean).map(decodeURIComponent), query: new URLSearchParams(query) }
 }
 export const go = (to) => { location.hash = to }
+let moves = 0
+export const goBack = () => (moves > 0 ? history.back() : go('/'))
 export function useRoute() {
   const [route, setRoute] = useState(parse)
   useEffect(() => {
     let last = route.path
     const on = () => {
+      moves++
       const next = parse()
       if (next.path !== last) window.scrollTo(0, 0)
       last = next.path
