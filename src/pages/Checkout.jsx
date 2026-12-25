@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../App'
+import { payWays } from '../components/Payment'
 import { Picture } from '../components/Picture'
 import Icon from '../components/Icon'
 import { createOrder } from '../lib/api'
@@ -21,6 +22,7 @@ export default function Checkout() {
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState('')
   const zones = settings.shipping_zones || []
+  const ways = payWays(settings).map((w) => w.name)
   const zone = zones.find((z) => z.name === form.zone)
 
   if (!lines.length) {
@@ -87,7 +89,8 @@ export default function Checkout() {
             <li key={l.id + l.size}><Picture product={l.product} /><span>{l.product.name}<small>{l.size && `Ukuran ${l.size}, `}{l.qty} barang</small></span><b>{rupiah(l.product.price * l.qty)}</b></li>
           ))}</ul>
           <dl className="sums"><div><dt>Subtotal</dt><dd>{rupiah(total)}</dd></div><div><dt>Ongkos kirim</dt><dd>{zone ? rupiah(zone.price) : 'Dihitung penjual'}</dd></div></dl>
-          <p className="muted">{zone ? 'Setelah ini Anda melihat QRIS dan bisa langsung mengirim bukti bayar.' : 'Penjual mengabari ongkos kirim dulu. Anda membayar setelah totalnya pasti.'}</p>
+          {ways.length > 0 && <p className="ways"><Icon name="wallet" size={20} /><span>Bayar dengan {[...new Set(ways)].join(', ')}</span></p>}
+          <p className="muted">Nomor pembayaran dan tempat mengirim bukti muncul setelah pesanan dibuat.{!zone && ' Ongkos kirim dihitung penjual dan bisa dibayar menyusul.'}</p>
           {fail && <p className="error" role="alert">{fail}</p>}
           <div className="paybar"><div><span className="muted">{zone ? 'Total' : 'Subtotal'}</span><strong>{rupiah(total + (zone?.price || 0))}</strong></div>
             <button className="button" disabled={busy}>{busy ? 'Mengirim…' : 'Buat pesanan'}</button></div>

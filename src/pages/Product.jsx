@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { NotFound, Stepper, useStore } from '../App'
 import { Sizes } from '../components/BuySheet'
 import Icon from '../components/Icon'
+import Gallery from '../components/Gallery'
+import { payWays } from '../components/Payment'
 import { Picture } from '../components/Picture'
 import { AddButton, Heart } from '../components/ProductCard'
-import { flyToCart, zoomProps } from '../lib/motion'
+import { flyToCart } from '../lib/motion'
 import { categoryName, go, rupiah, waLink } from '../lib/util'
 
 export default function Product({ slug }) {
@@ -18,9 +20,10 @@ export default function Product({ slug }) {
   const sold = product.stock < 1
   const wa = waLink(settings.whatsapp, `Halo Bumi Manise, saya mau bertanya tentang ${product.name}.`)
   const ship = (settings.shipping_zones || []).map((z) => z.price)
+  const ways = payWays(settings).map((w) => w.name)
   const buy = (mode) => {
     if (needsSize && !size) return choose(product, mode, qty)
-    if (mode === 'cart') flyToCart(document.querySelector('.detail > .picture-box .picture'))
+    if (mode === 'cart') flyToCart(document.querySelector('.picture-box [data-on]') || document.querySelector('.picture-box .picture'))
     add(product, size, qty, mode === 'cart')
     if (mode === 'buy') go('/pesan')
   }
@@ -29,14 +32,14 @@ export default function Product({ slug }) {
   return (
     <div className="wrap product-page">
       <div className="detail">
-        <div className="picture-box"><Picture product={product} eager {...zoomProps} /><Heart product={product} /></div>
+        <div className="picture-box"><Gallery product={product} /><Heart product={product} /></div>
         <div className="detail-info">
           <div><h1>{product.name}</h1><p className="muted">{categoryName(product.category)}{product.material && `, ${product.material.toLowerCase()}`}</p></div>
           <p className="price">{rupiah(product.price)}</p>
           <ul className="facts-row">
             <li><Icon name="box" size={18} />{sold ? 'Stok habis' : product.stock <= 10 ? `Tersisa ${product.stock}` : `Stok ${product.stock}`}</li>
             {ship.length > 0 && <li><Icon name="truck" size={18} />Ongkir mulai {rupiah(Math.min(...ship))}</li>}
-            <li><Icon name="wallet" size={18} />Bayar QRIS</li>
+            {ways.length > 0 && <li><Icon name="wallet" size={18} />{ways.includes('QRIS') ? (ways.length > 1 ? 'QRIS atau transfer' : 'Bayar QRIS') : 'Transfer bank'}</li>}
           </ul>
           {product.description && <p className="desc">{product.description}</p>}
           {!sold && <div className="choice">

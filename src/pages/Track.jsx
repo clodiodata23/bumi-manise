@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useStore } from '../App'
 import Icon from '../components/Icon'
-import Payment from '../components/Payment'
+import Payment, { Remaining } from '../components/Payment'
 import { Picture } from '../components/Picture'
 import { trackOrder } from '../lib/api'
 import { go, remember, rupiah, STATUS, useStored } from '../lib/util'
@@ -102,11 +102,12 @@ function Detail({ code, phone }) {
       <div className="order-cols">
         <div className="stack">
           {['baru', 'dicek'].includes(o.status) && <Payment order={o} phone={phone} onSent={async () => { await load(true); setTimeout(() => window.scrollTo(0, 0), 60) }} />}
+          {['dibayar', 'dikirim'].includes(o.status) && o.paid_amount != null && o.paid_amount < o.subtotal + (o.shipping || 0) && <Remaining order={o} />}
           {o.tracking_no && <p className="resi"><Icon name="truck" /><span>Nomor resi <strong>{o.tracking_no}</strong></span></p>}
           {o.status !== 'batal' && <ol className="timeline">{FLOW.map(([s, t, d], i) => <li key={s} className={i <= at ? 'on' : ''} aria-current={i === at ? 'step' : undefined}><i><Icon name="check" size={14} /></i><div><strong>{t}</strong>{i === at && <span>{d}</span>}</div></li>)}</ol>}
         </div>
         <section className="block receipt"><h2>Rincian</h2>
-          <ul className="plain">{o.items?.map((i, n) => <li key={n}><span>{i.name}{i.size && `, ${i.size}`} x{i.qty}</span><b>{rupiah(i.price * i.qty)}</b></li>)}<li><span>Ongkos kirim</span><b>{o.shipping == null ? 'Dihitung penjual' : rupiah(o.shipping)}</b></li></ul>
+          <ul className="plain">{o.items?.map((i, n) => <li key={n}><span>{i.name}{i.size && `, ${i.size}`} x{i.qty}</span><b>{rupiah(i.price * i.qty)}</b></li>)}<li><span>Ongkos kirim</span><b>{o.shipping == null ? 'Belum dihitung' : rupiah(o.shipping)}</b></li></ul>
           <p className="total"><span>{o.shipping == null ? 'Subtotal' : 'Total'}</span><strong>{rupiah(o.subtotal + (o.shipping || 0))}</strong></p>
         </section>
       </div>

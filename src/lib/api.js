@@ -29,7 +29,7 @@ async function call(path, options = {}) {
 export async function loadStore() {
   if (DEMO) {
     const { default: rows } = await import('./contoh.json')
-    return { products: rows.map((p) => ({ ...p, id: p.slug })), settings: { whatsapp: '', payment_info: '', announcement: '', address: '', instagram: '', hero_image: null, qris_image: null, shipping_zones: [{ name: 'Kota Ambon', price: 10000 }, { name: 'Maluku lainnya', price: 35000 }] } }
+    return { products: rows.map((p) => ({ ...p, id: p.slug })), settings: { whatsapp: '', payment_info: '', payment_accounts: [{ name: 'Bank contoh', number: '0000 0000 0000', holder: 'Nama pemilik' }], announcement: '', address: '', instagram: '', hero_image: null, qris_image: null, shipping_zones: [{ name: 'Kota Ambon', price: 10000 }, { name: 'Maluku lainnya', price: 35000 }] } }
   }
   const [products, settings] = await Promise.all([
     call('products?select=*&active=is.true&order=featured.desc,created_at.desc,name.asc'),
@@ -59,13 +59,13 @@ export async function trackOrder(code, phone) {
 }
 
 // Bukti bayar masuk ke tempat tertutup yang hanya bisa dibuka admin.
-export async function sendProof(code, phone, blob) {
-  if (DEMO) { demoOrder = { ...demoOrder, status: 'dicek' }; return }
+export async function sendProof(code, phone, blob, method = '') {
+  if (DEMO) { demoOrder = { ...demoOrder, status: 'dicek', proof_at: Date.now() }; return }
   const path = `${code}/${crypto.randomUUID()}.jpg`
   let res
   try {
     res = await fetch(`${SUPABASE_URL}/storage/v1/object/bukti/${path}`, { method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'image/jpeg' }, body: blob })
   } catch { throw new Error(OFFLINE) }
-  if (!res.ok) throw new Error('Bukti belum bisa diterima. Coba lagi, atau kirim lewat WhatsApp penjual.')
-  await call('rpc/submit_proof', { method: 'POST', body: JSON.stringify({ p_code: code, p_phone: phone, p_path: path }) })
+  if (!res.ok) throw new Error('Bukti belum bisa dikirim. Muat ulang halaman lalu coba lagi.')
+  await call('rpc/submit_proof', { method: 'POST', body: JSON.stringify({ p_code: code, p_phone: phone, p_path: path, p_method: method }) })
 }

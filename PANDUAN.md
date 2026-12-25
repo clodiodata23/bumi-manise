@@ -85,21 +85,22 @@ select id from auth.users where email = 'EMAIL-ANDA';
 
 Di halaman admin:
 
-- **Info toko**: isi nomor WhatsApp, unggah gambar QRIS, dan isi tarif ongkos kirim per wilayah.
-- **Produk**: hapus atau ubah 10 produk contoh. Fotonya foto stok, bukan barang Anda.
+- **Keuangan > Rekening dan ongkir**: isi nomor rekening, unggah QRIS, dan isi tarif ongkos kirim per wilayah.
+- **Info toko**: isi nomor WhatsApp, alamat, dan foto spanduk.
+- **Produk**: hapus atau ubah 10 produk contoh. Setiap produk bisa punya sampai 8 foto.
 
 ## 5. Alur pesanan dan pembayaran
 
-1. Pembeli memesan tanpa login dan memilih wilayah. Totalnya langsung terhitung.
-   Kalau wilayahnya di luar daftar, isi dulu ongkos kirimnya di menu **Pesanan**.
-2. Pembeli membayar lewat QRIS, lalu mengunggah bukti bayar. Status menjadi **Pembayaran dicek**.
-3. Di admin, klik **Cek pembayaran**. Cocokkan jumlahnya dengan mutasi rekening atau aplikasi QRIS.
-   - Cocok: klik **Terima pembayaran**. Stok berkurang otomatis.
-   - Tidak cocok: klik **Tolak** dan pilih alasannya. Pembeli bisa mengirim ulang.
-4. Isi nomor resi, klik **Tandai dikirim**, lalu **Tandai selesai**.
+1. Pembeli memesan tanpa login. Nomor rekening, QRIS, dan jumlahnya langsung tampil.
+   Kalau wilayahnya di luar daftar tarif, pembeli bisa membayar harga barang dulu dan ongkirnya menyusul.
+2. Pembeli membayar, lalu mengirim foto bukti. Status menjadi **Pembayaran dicek**.
+3. Di admin, klik **Cek pembayaran**, lihat mutasi rekening, lalu ketik jumlah uang yang masuk.
+   - Cocok: klik **Setujui dan proses**. Stok berkurang dan uangnya tercatat di Keuangan.
+   - Kurang: klik **Tolak** dan pilih alasannya. Pembeli bisa mengirim ulang.
+4. Isi nomor resi, klik **Kirim pesanan**, lalu **Tandai selesai** setelah barang sampai.
 
-Jangan menerima pembayaran hanya dari fotonya, karena tangkapan layar bisa dipalsukan.
-Jika status diubah ke **Dibatalkan**, stok kembali otomatis.
+Jangan menyetujui hanya dari fotonya, karena tangkapan layar bisa dipalsukan.
+Pesanan yang dibatalkan mengembalikan stok otomatis. Kalau sudah dibayar, uangnya Anda kembalikan sendiri; jumlahnya terlihat di Keuangan.
 
 ## Isi folder
 

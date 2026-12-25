@@ -3,7 +3,9 @@ import { createClient } from '@supabase/supabase-js'
 import mark from '../assets/mark.webp'
 import { DEMO, SUPABASE_KEY, SUPABASE_URL } from '../lib/api'
 import { CATEGORIES, rupiah, STATUS, waLink } from '../lib/util'
-import { Picture } from '../components/Picture'
+import { Picture, photosOf } from '../components/Picture'
+import Finance from './Finance'
+import Login from './Login'
 import Icon from '../components/Icon'
 import { shrink } from '../lib/photo'
 import samples from '../lib/contoh.json'
@@ -29,7 +31,7 @@ const change = async (q) => {
 const Notify = createContext(() => {})
 const useNotify = () => useContext(Notify)
 
-const TABS = ['ringkasan', 'pesanan', 'produk', 'toko']
+const TABS = ['ringkasan', 'pesanan', 'produk', 'keuangan', 'toko']
 export default function Admin({ section, onChanged }) {
   const [who, setWho] = useState('loading') // loading | out | denied | error | admin
   const [email, setEmail] = useState('')
@@ -60,6 +62,7 @@ export default function Admin({ section, onChanged }) {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  if (who === 'out') return <Login db={db} />
   return (
     <Notify.Provider value={notify}>
     <div className={who === 'admin' ? 'admin in' : 'admin'}>
@@ -67,24 +70,24 @@ export default function Admin({ section, onChanged }) {
         <a className="brand" href="#/"><img src={mark} alt="" width="42" height="50" /><span>Admin<br />toko</span></a>
         {who === 'admin' && (
           <nav className="tabs" aria-label="Bagian admin">
-            {[['ringkasan', 'Ringkasan', 'chart'], ['pesanan', 'Pesanan', 'box'], ['produk', 'Produk', 'grid'], ['toko', 'Info toko', 'store']].map(([id, n, icon]) => (
+            {[['ringkasan', 'Ringkasan', 'chart'], ['pesanan', 'Pesanan', 'box'], ['produk', 'Produk', 'grid'], ['keuangan', 'Keuangan', 'wallet'], ['toko', 'Info toko', 'store']].map(([id, n, icon]) => (
               <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => open(id)}><i><Icon name={icon} /></i>{n}</button>
             ))}
           </nav>
         )}
  <span className="grow" />
-        {who === 'admin' && <a className="button text small" href="#/">Lihat toko</a>}
+        <a className="button soft small to-store" href="#/"><Icon name="back" size={18} />Kembali ke toko</a>
         {(who === 'admin' || who === 'denied') && <button className="button outline small" onClick={() => db.auth.signOut()}>Keluar</button>}
       </div></header>
       <main className="wrap section first">
         {who === 'loading' && <p className="status">Memeriksa akun…</p>}
         {who === 'demo' && <div className="empty"><Icon name="store" size={48} /><h1>Ini hanya pratinjau</h1><p>Untuk masuk dan mengelola produk, buka toko Anda yang sebenarnya.</p><a className="button" href="https://bumi-manise.pages.dev/#/admin" target="_blank" rel="noreferrer">Buka admin toko</a></div>}
-        {who === 'out' && <Login />}
         {who === 'error' && <div className="empty"><h1>Belum bisa memeriksa akun</h1><p>Periksa internet lalu muat ulang halaman ini.</p><button className="button" onClick={() => location.reload()}>Muat ulang</button></div>}
         {who === 'denied' && <div className="empty"><h1>Akun ini belum menjadi admin</h1><p>{email} sudah masuk, tetapi belum terdaftar sebagai admin toko. Ikuti langkah “Membuat admin” di PANDUAN.md.</p></div>}
         {who === 'admin' && tab === 'ringkasan' && <Dashboard open={open} />}
         {who === 'admin' && tab === 'pesanan' && <Orders preset={preset} />}
         {who === 'admin' && tab === 'produk' && <Products onChanged={onChanged} />}
+        {who === 'admin' && tab === 'keuangan' && <Finance kit={{ db, run, change, notify, uploadPhoto, onChanged, open, preset }} />}
         {who === 'admin' && tab === 'toko' && <Settings onChanged={onChanged} />}
       </main>
       <div className="toast-area" role="status" aria-live="polite">
@@ -95,33 +98,13 @@ export default function Admin({ section, onChanged }) {
   )
 }
 
-function Login() {
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const submit = async (e) => {
-    e.preventDefault()
-    setError(''); setBusy(true)
-    const f = new FormData(e.currentTarget)
-    const { error } = await db.auth.signInWithPassword({ email: f.get('email'), password: f.get('password') })
-    setBusy(false)
-    if (error) setError(error.code === 'invalid_credentials' ? 'Email atau kata sandi salah.' : 'Belum bisa masuk. Periksa internet lalu coba lagi.')
-  }
-  return (
-    <form className="fields block login" onSubmit={submit}>
-      <img src={mark} alt="" width="58" height="70" />
-      <h1>Masuk admin</h1>
-      <p className="muted">Khusus pengelola toko. Pembeli tidak perlu login.</p>
-      <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" required autoComplete="username" /></div>
-      <div className="field"><label htmlFor="password">Kata sandi</label><input id="password" name="password" type="password" required autoComplete="current-password" /></div>
-      <button className="button wide" disabled={busy}>{busy ? 'Memeriksa…' : 'Masuk'}</button>
-      {error && <p className="error" role="alert">{error}</p>}
-    </form>
-  )
-}
-
 const blurOnEnter = (e) => { if (e.key === 'Enter') e.currentTarget.blur() }
 
-const NEXT = { baru: ['dibayar', 'Tandai sudah dibayar'], dicek: ['dibayar', 'Terima pembayaran'], dibayar: ['dikirim', 'Tandai dikirim'], dikirim: ['selesai', 'Tandai selesai'] }
+const STEPS = ['baru', 'dicek', 'dibayar', 'dikirim', 'selesai']
+const STEP_NAMES = ['Dipesan', 'Dicek', 'Dibayar', 'Dikirim', 'Selesai']
+const total = (o) => o.subtotal + (o.shipping || 0)
+// Kekurangan muncul kalau ongkir baru diisi setelah pembeli membayar harga barang.
+const short = (o) => (['dibayar', 'dikirim', 'selesai'].includes(o.status) ? Math.max(0, total(o) - (o.paid_amount || 0)) : 0)
 const waktu = (d) => new Date(d).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
 const isSample = (p) => samples.some((c) => c.slug === p.slug && c.name === p.name && p.image_url === c.image_url)
 
@@ -131,10 +114,10 @@ function Dashboard({ open }) {
   useEffect(() => {
     const since = new Date(Date.now() - 30 * 864e5).toISOString()
     Promise.all([
-      run(db.from('orders').select('id, code, customer_name, status, subtotal, shipping, created_at').order('created_at', { ascending: false }).limit(1000)),
+      run(db.from('orders').select('id, code, customer_name, status, subtotal, shipping, paid_amount, paid_at, created_at').order('created_at', { ascending: false }).limit(1000)),
       run(db.from('products').select('*').order('stock')),
       run(db.from('store_settings').select('*').eq('id', 1).single()),
-    ]).then(([orders, products, shop]) => setD({ orders, products, shop, sales: orders.filter((o) => o.created_at > since && ['dibayar', 'dikirim', 'selesai'].includes(o.status)) })).catch((e) => setError(e.message))
+    ]).then(([orders, products, shop]) => setD({ orders, products, shop, sales: orders.filter((o) => o.paid_at && new Date(o.paid_at) > new Date(since) && o.status !== 'batal') })).catch((e) => setError(e.message))
   }, [])
   if (!d) return error ? <p className="error status" role="alert">{error}</p> : <p className="status">Memuat ringkasan…</p>
   const num = (s) => d.orders.filter((o) => o.status === s).length
@@ -142,20 +125,20 @@ function Dashboard({ open }) {
   const sample = d.products.filter((p) => p.active && isSample(p)).length
   const todo = [
     !d.shop.whatsapp && ['Isi nomor WhatsApp supaya pembeli bisa menghubungi Anda', 'toko'],
-    !d.shop.qris_image && ['Unggah gambar QRIS supaya pembeli bisa langsung membayar', 'toko'],
-    !d.shop.shipping_zones.length && ['Isi tarif ongkos kirim supaya total langsung terhitung', 'toko'],
+    !d.shop.qris_image && !d.shop.payment_accounts.length && ['Isi nomor rekening atau QRIS supaya pembeli tahu harus membayar ke mana', 'keuangan', 'atur'],
+    !d.shop.shipping_zones.length && ['Isi tarif ongkos kirim supaya total langsung terhitung', 'keuangan', 'atur'],
     sample > 0 && [`${sample} produk contoh masih dijual. Ganti dengan produk asli.`, 'produk'],
   ].filter(Boolean)
   return (
     <>
       <h1>Ringkasan</h1>
-      {todo.length > 0 && <ul className="todo">{todo.map(([t, to]) => <li key={t}><button onClick={() => open(to)}><Icon name="alert" /><span>{t}</span><Icon name="next" size={20} /></button></li>)}</ul>}
+      {todo.length > 0 && <ul className="todo">{todo.map(([t, to, part]) => <li key={t}><button onClick={() => open(to, part)}><Icon name="alert" /><span>{t}</span><Icon name="next" size={20} /></button></li>)}</ul>}
       <div className="stats">
         <button className={num('dicek') ? 'stat hot' : 'stat'} onClick={() => open('pesanan', 'dicek')}><Icon name="wallet" /><strong>{num('dicek')}</strong><span>Bukti bayar perlu dicek</span></button>
         <button className="stat" onClick={() => open('pesanan', 'baru')}><Icon name="chat" /><strong>{num('baru')}</strong><span>Belum dibayar</span></button>
         <button className="stat" onClick={() => open('pesanan', 'dibayar')}><Icon name="truck" /><strong>{num('dibayar')}</strong><span>Perlu dikirim</span></button>
         <button className="stat" onClick={() => open('produk')}><Icon name="box" /><strong>{low.length}</strong><span>Stok 5 atau kurang</span></button>
-        <div className="stat wide"><Icon name="chart" /><strong>{rupiah(d.sales.reduce((s, o) => s + o.subtotal, 0))}</strong><span>Penjualan 30 hari, {d.sales.length} pesanan dibayar</span></div>
+        <button className="stat wide" onClick={() => open('keuangan')}><Icon name="chart" /><strong>{rupiah(d.sales.reduce((s, o) => s + o.paid_amount, 0))}</strong><span>Uang masuk 30 hari, {d.sales.length} pesanan dibayar</span></button>
       </div>
       <section className="block">
         <div className="heading"><h2>Pesanan terbaru</h2><button className="link" onClick={() => open('pesanan')}>Lihat semua</button></div>
@@ -187,74 +170,121 @@ function Orders({ preset }) {
     return ok
   }
   if (!orders) return <p className="status">{error || 'Memuat pesanan…'}</p>
-  const list = orders.filter((o) => !filter || o.status === filter)
+  const list = orders.filter((o) => !filter || (filter === 'kurang' ? short(o) > 0 : o.status === filter))
   return (
     <>
       <h1>Pesanan</h1>
       <div className="chips" role="group" aria-label="Saring status">
-        {[['', 'Semua'], ...Object.entries(STATUS)].map(([k, n]) => (
-          <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{n} <small>{k ? orders.filter((o) => o.status === k).length : orders.length}</small></button>
+        {[['', 'Semua'], ...Object.entries(STATUS), ...(filter === 'kurang' || orders.some((o) => short(o) > 0) ? [['kurang', 'Ongkir belum lunas']] : [])].map(([k, n]) => (
+          <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)}>{n} <small>{k === 'kurang' ? orders.filter((o) => short(o) > 0).length : k ? orders.filter((o) => o.status === k).length : orders.length}</small></button>
         ))}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {!list.length && <div className="empty"><Icon name="box" size={56} /><p>{orders.length ? 'Tidak ada pesanan dengan status ini.' : 'Belum ada pesanan. Pesanan baru muncul di sini.'}</p></div>}
       <div className="orders">
-        {list.map((o) => {
-          const next = NEXT[o.status]
-          return (
-            <article key={o.id} className="order block">
-              <div className="order-head"><div><h2>{o.customer_name}</h2><span className="muted">{o.code}, {waktu(o.created_at)}</span></div><span className={`tag s-${o.status}`}>{STATUS[o.status]}</span></div>
-              <ul className="plain">{o.order_items.map((i) => <li key={i.id}><span>{i.name}{i.size && ` (${i.size})`} x{i.qty}</span><b>{rupiah(i.price * i.qty)}</b></li>)}
-                <li><span>{o.shipping == null ? 'Total, belum ongkir' : 'Total dengan ongkir'}</span><b>{rupiah(o.subtotal + (o.shipping || 0))}</b></li></ul>
-              <p className="address"><Icon name="pin" size={20} /><span>{o.address}, {o.city} {o.postal_code}{o.note && <em>Catatan: {o.note}</em>}</span></p>
-              {o.proof_path && <button className="proof-row" onClick={() => setProof(o)}><Icon name="image" /><span><strong>Lihat bukti bayar</strong><small>Dikirim {waktu(o.proof_at)}</small></span><Icon name="next" size={20} /></button>}
-              {o.payment_note && <p className="notice"><Icon name="alert" size={20} /><span>Bukti ditolak: {o.payment_note}</span></p>}
-              <div className="order-edit">
-                <label>Ongkos kirim (Rp)<input type="number" min="0" inputMode="numeric" defaultValue={o.shipping ?? ''} onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(0, Math.round(+e.target.value)); if (v !== o.shipping) save(o.id, { shipping: v }, 'Ongkos kirim tersimpan') }} onKeyDown={blurOnEnter} /></label>
-                <label>Nomor resi<input defaultValue={o.tracking_no} onBlur={(e) => e.target.value.trim() !== o.tracking_no && save(o.id, { tracking_no: e.target.value.trim() }, 'Nomor resi tersimpan')} onKeyDown={blurOnEnter} /></label>
-                <label>Status<select value={o.status} onChange={(e) => save(o.id, { status: e.target.value }, `Status diubah: ${STATUS[e.target.value]}`)}>{Object.entries(STATUS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
-              </div>
-              <div className="order-actions">
-                <a className="button outline" target="_blank" rel="noreferrer" href={waLink(o.phone, `Halo ${o.customer_name}, terima kasih sudah memesan di Bumi Manise (${o.code}). ${o.shipping == null ? '' : `Total dengan ongkos kirim: ${rupiah(o.subtotal + o.shipping)}.`}`)}><Icon name="chat" size={20} />Chat pembeli</a>
-                {o.status === 'dicek' ? <button className="button" onClick={() => setProof(o)}>Cek pembayaran</button> : next && <button className="button" onClick={() => save(o.id, { status: next[0] }, `Status diubah: ${STATUS[next[0]]}`)}>{next[1]}</button>}
-              </div>
-            </article>
-          )
-        })}
+        {list.map((o) => <OrderCard key={o.id} o={o} save={save} check={() => setProof(o)} />)}
       </div>
-      {proof && <Proof order={proof} onClose={() => setProof(null)} save={save} />}
+      {proof && <Proof order={proof} onClose={() => setProof(null)} save={save} next={() => { setProof(null); if (filter) setFilter('dibayar') }} />}
     </>
   )
 }
 
+function OrderCard({ o, save, check }) {
+  const [resi, setResi] = useState(o.tracking_no)
+  useEffect(() => setResi(o.tracking_no), [o.tracking_no])
+  const at = STEPS.indexOf(o.status)
+  const less = short(o)
+  const hello = `Halo ${o.customer_name}, ini Bumi Manise soal pesanan ${o.code}.`
+  const bill = o.shipping == null ? `Harga barang ${rupiah(o.subtotal)}, ongkos kirim menyusul.` : `Total dengan ongkos kirim ${rupiah(total(o))}.`
+  const chat = {
+    baru: ['Ingatkan pembeli', `${hello} ${bill} Nomor pembayaran dan tempat mengirim bukti ada di halaman pesanan Anda.`],
+    dibayar: ['Kabari pembeli', `${hello} Pembayaran ${rupiah(o.paid_amount)} sudah kami terima. Pesanan sedang disiapkan.${less ? ` Ongkos kirim yang belum dibayar ${rupiah(less)}.` : ''}`],
+    dikirim: ['Kabari pembeli', `${hello} Paket sudah dikirim.${o.tracking_no ? ` Nomor resi: ${o.tracking_no}.` : ''}`],
+  }[o.status] || ['Chat pembeli', hello]
+  const saveShip = (e) => { const v = e.target.value === '' ? null : Math.max(0, Math.round(+e.target.value)); if (v !== o.shipping) save(o.id, { shipping: v }, 'Ongkos kirim tersimpan') }
+  const cancel = () => { if (confirm(o.paid_at ? `Batalkan pesanan ini? Pembeli sudah membayar ${rupiah(o.paid_amount)}, jadi uangnya perlu Anda kembalikan sendiri. Stok kembali otomatis.` : 'Batalkan pesanan ini?')) save(o.id, { status: 'batal' }, 'Pesanan dibatalkan') }
+  return (
+    <article className="order block">
+      <div className="order-head"><div><h2>{o.customer_name}</h2><span className="muted">{o.code}, {waktu(o.created_at)}</span></div><span className={`tag s-${o.status}`}>{STATUS[o.status]}</span></div>
+      {at >= 0 && <ol className="track" aria-label="Tahap pesanan">{STEP_NAMES.map((n, i) => <li key={n} className={i <= at ? 'on' : ''} aria-current={i === at ? 'step' : undefined}>{n}</li>)}</ol>}
+      <ul className="plain">{o.order_items.map((i) => <li key={i.id}><span>{i.name}{i.size && ` (${i.size})`} x{i.qty}</span><b>{rupiah(i.price * i.qty)}</b></li>)}
+        <li><span>Ongkos kirim</span><b>{o.shipping == null ? 'Belum diisi' : rupiah(o.shipping)}</b></li>
+        <li className="sum"><span>Total</span><b>{rupiah(total(o))}</b></li>
+        {o.paid_at && <li className="paid"><span>Sudah dibayar{o.pay_method && ` ke ${o.pay_method}`}</span><b>{rupiah(o.paid_amount)}</b></li>}</ul>
+      {less > 0 && <div className="hint"><Icon name="alert" size={20} /><span>Ongkir belum dibayar {rupiah(less)}</span><button className="button outline small" onClick={() => save(o.id, { paid_amount: total(o) }, 'Kekurangan dicatat lunas')}>Catat lunas</button></div>}
+      {o.status === 'batal' && o.paid_amount > 0 && <p className="notice"><Icon name="alert" size={20} /><span>Pembeli sudah membayar {rupiah(o.paid_amount)}. Pastikan uangnya dikembalikan.</span></p>}
+      <p className="address"><Icon name="pin" size={20} /><span>{o.address}, {o.city} {o.postal_code}{o.note && <em>Catatan: {o.note}</em>}</span></p>
+      {o.payment_note && o.status === 'baru' && <p className="notice"><Icon name="alert" size={20} /><span>Bukti ditolak: {o.payment_note}. Menunggu bukti baru.</span></p>}
+      {o.proof_path && <button className="proof-row" onClick={check}><Icon name="image" /><span><strong>Lihat bukti bayar</strong><small>Dikirim {waktu(o.proof_at)}</small></span><Icon name="next" size={20} /></button>}
+      {['baru', 'dibayar'].includes(o.status) && <div className="order-edit">
+        <label>Ongkos kirim (Rp)<input type="number" min="0" inputMode="numeric" key={o.shipping} defaultValue={o.shipping ?? ''} onBlur={saveShip} onKeyDown={blurOnEnter} /></label>
+        {o.status === 'dibayar' && <label>Nomor resi<input value={resi} onChange={(e) => setResi(e.target.value)} /></label>}
+      </div>}
+      {o.status === 'dikirim' && <div className="order-edit one"><label>Nomor resi<input value={resi} onChange={(e) => setResi(e.target.value)} onBlur={() => resi.trim() !== o.tracking_no && save(o.id, { tracking_no: resi.trim() }, 'Nomor resi tersimpan')} onKeyDown={blurOnEnter} /></label></div>}
+      <div className="order-actions">
+        <a className="button outline" target="_blank" rel="noreferrer" href={waLink(o.phone, chat[1])}><Icon name="chat" size={20} />{chat[0]}</a>
+        {o.status === 'baru' && <button className="button soft" onClick={check}>Catat sudah dibayar</button>}
+        {o.status === 'dicek' && <button className="button" onClick={check}>Cek pembayaran</button>}
+        {o.status === 'dibayar' && <button className="button" onClick={() => save(o.id, { status: 'dikirim', tracking_no: resi.trim() }, 'Pesanan ditandai dikirim')}><Icon name="truck" size={20} />Kirim pesanan</button>}
+        {o.status === 'dikirim' && <button className="button" onClick={() => save(o.id, { status: 'selesai' }, 'Pesanan selesai')}><Icon name="check" size={20} />Tandai selesai</button>}
+      </div>
+      <details className="more"><summary>Ubah status manual</summary>
+        <div className="manual"><select aria-label="Status" value={o.status} onChange={(e) => (e.target.value === 'batal' ? cancel() : save(o.id, { status: e.target.value }, `Status diubah: ${STATUS[e.target.value]}`))}>{Object.entries(STATUS).filter(([k]) => k !== 'dicek' || o.proof_path).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+          {o.status !== 'batal' && <button className="link danger" onClick={cancel}>Batalkan pesanan</button>}</div>
+      </details>
+    </article>
+  )
+}
+
 const REASONS = ['Jumlahnya tidak sesuai', 'Uang belum masuk ke rekening toko', 'Foto tidak terbaca']
-function Proof({ order, onClose, save }) {
+// Admin mengetik jumlah yang benar-benar masuk. Tombol setuju baru terbuka kalau jumlahnya cukup.
+function Proof({ order: o, onClose, save, next }) {
   const ref = useRef(null)
   const [url, setUrl] = useState('')
   const [error, setError] = useState('')
   const [reject, setReject] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [money, setMoney] = useState('')
+  const [done, setDone] = useState(false)
+  const open = o.status === 'dicek' || o.status === 'baru'
+  const photo = o.proof_path && o.status !== 'baru'
+  const due = o.status === 'dicek' ? o.proof_amount ?? total(o) : total(o)
   useEffect(() => {
     if (!ref.current.open) ref.current.showModal()
     // Tautan foto hanya berlaku 10 menit.
-    run(db.storage.from('bukti').createSignedUrl(order.proof_path, 600)).then((d) => setUrl(d.signedUrl)).catch(() => setError('Foto bukti belum bisa dibuka. Tutup lalu coba lagi.'))
-  }, [order.proof_path])
-  const act = async (patch, text) => { setBusy(true); const ok = await save(order.id, patch, text); setBusy(false); if (ok) onClose() }
+    if (o.proof_path) run(db.storage.from('bukti').createSignedUrl(o.proof_path, 600)).then((d) => setUrl(d.signedUrl)).catch(() => setError('Foto bukti belum bisa dibuka. Tutup lalu coba lagi.'))
+  }, [o.proof_path])
+  const act = async (patch, text) => { setBusy(true); const ok = await save(o.id, patch, text); setBusy(false); return ok }
+  const got = +money.replace(/\D/g, '')
+  const gap = got - due
+  const enough = money !== '' && gap >= 0
+  const approve = async () => { if (await act({ status: 'dibayar', payment_note: '', paid_amount: got }, 'Pembayaran disetujui, stok berkurang')) setDone(true) }
   return (
-    <dialog ref={ref} className="proof-view" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} aria-label="Bukti bayar">
-      <div className="proof-head"><div><span className="muted">{order.customer_name}, {order.code}</span><strong>{rupiah(order.subtotal + (order.shipping || 0))}</strong></div><button className="icon-button" onClick={onClose} aria-label="Tutup"><Icon name="close" /></button></div>
-      <div className="proof-photo">{url ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Bukti bayar dari pembeli" /></a> : <p className={error ? 'error' : 'muted'}>{error || 'Membuka foto…'}</p>}</div>
-      {order.status === 'dicek' && (reject ? (
-        <div className="reasons"><p>Pilih alasan yang dilihat pembeli:</p>{REASONS.map((r) => <button key={r} className="button outline" disabled={busy} onClick={() => act({ status: 'baru', payment_note: r }, 'Bukti ditolak, pembeli diminta mengirim ulang')}>{r}</button>)}<button className="link" onClick={() => setReject(false)}>Batal</button></div>
-      ) : (
-        <><p className="muted">Cocokkan dengan mutasi rekening atau aplikasi QRIS. Foto bukti saja bisa dipalsukan.</p>
-          <div className="order-actions"><button className="button outline" disabled={busy} onClick={() => setReject(true)}>Tolak</button><button className="button" disabled={busy} onClick={() => act({ status: 'dibayar', payment_note: '' }, 'Pembayaran diterima, stok berkurang')}>Terima pembayaran</button></div></>
-      ))}
+    <dialog ref={ref} className="proof-view" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} aria-label="Cek pembayaran">
+      <div className="proof-head"><div><span className="muted">{o.customer_name}, {o.code}</span><h2>{done ? 'Pembayaran disetujui' : photo ? 'Cek pembayaran' : 'Catat pembayaran'}</h2></div><button className="icon-button" onClick={onClose} aria-label="Tutup"><Icon name="close" /></button></div>
+      {done ? (
+        <div className="pay-wait"><svg className="tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" /><path d="M20 33l8.500 8.500L45 24" /></svg>
+          <p>{rupiah(got)} masuk ke catatan keuangan. Berikutnya, siapkan barang, isi nomor resi, lalu klik Kirim pesanan.</p>
+          <a className="button outline" target="_blank" rel="noreferrer" href={waLink(o.phone, `Halo ${o.customer_name}, pembayaran ${rupiah(got)} untuk pesanan ${o.code} sudah kami terima. Pesanan sedang disiapkan.`)}><Icon name="chat" size={20} />Kabari pembeli</a>
+          <button className="button" onClick={next}>Lanjut ke pesanan</button></div>
+      ) : <>
+        {o.proof_path && <div className="proof-photo">{url ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Bukti bayar dari pembeli" /></a> : <p className={error ? 'error' : 'muted'}>{error || 'Membuka foto…'}</p>}</div>}
+        <ul className="plain">{o.order_items.map((i) => <li key={i.id}><span>{i.name}{i.size && ` (${i.size})`} x{i.qty}</span><b>{rupiah(i.price * i.qty)}</b></li>)}
+          <li><span>Ongkos kirim</span><b>{due === o.subtotal && o.shipping !== 0 ? 'Belum termasuk' : rupiah(due - o.subtotal)}</b></li>
+          <li className="sum"><span>Harus dibayar</span><b>{rupiah(due)}</b></li></ul>
+        {open && (reject ? (
+          <div className="reasons"><p>Pilih alasan yang dilihat pembeli:</p>{REASONS.map((r) => <button key={r} className="button outline" disabled={busy} onClick={async () => { if (await act({ status: 'baru', payment_note: r }, 'Bukti ditolak, pembeli diminta mengirim ulang')) onClose() }}>{r}</button>)}<button className="link" onClick={() => setReject(false)}>Batal</button></div>
+        ) : <>
+          <div className="field"><label htmlFor="uang">Jumlah uang yang masuk</label><input id="uang" inputMode="numeric" autoComplete="off" value={money} onChange={(e) => { const d = e.target.value.replace(/\D/g, '').slice(0, 10); setMoney(d && rupiah(+d)) }} placeholder="Ketik sesuai mutasi rekening" aria-describedby="cocok" />
+            <p id="cocok" className={`match${money === '' ? '' : gap === 0 ? ' yes' : gap > 0 ? ' more-than' : ' no'}`} role="status">{money === '' ? 'Lihat mutasi rekening atau aplikasi QRIS Anda. Foto bukti saja bisa dipalsukan.' : gap === 0 ? 'Cocok dengan pesanan.' : gap > 0 ? `Lebih ${rupiah(gap)} dari pesanan.` : `Kurang ${rupiah(-gap)} dari pesanan.`}</p></div>
+          <div className="order-actions">{o.status === 'dicek' && <button className={gap < 0 && money ? 'button danger-fill' : 'button outline'} disabled={busy} onClick={() => setReject(true)}>Tolak</button>}<button className="button" disabled={busy || !enough} onClick={approve}>Setujui dan proses</button></div>
+        </>)}
+      </>}
     </dialog>
   )
 }
 
-const BLANK = { name: '', category: 'fashion', price: '', stock: 1, sizes: [], description: '', material: '', care: '', image_url: null, active: true, featured: false }
+const BLANK = { name: '', category: 'fashion', price: '', stock: 1, sizes: [], description: '', material: '', care: '', image_url: null, images: [], active: true, featured: false }
 
 function Products({ onChanged }) {
   const [rows, setRows] = useState(null)
@@ -290,7 +320,7 @@ function Products({ onChanged }) {
         {list.map((p) => (
           <li key={p.id} className={p.active ? '' : 'off'}><Picture product={p} />
             <div><strong>{p.name}</strong><span>{rupiah(p.price)}</span>
-              <span className="chips-row"><span className={p.stock <= 5 ? 'tag red' : 'tag'}>Stok {p.stock}</span>{!p.active && <span className="tag grey">Disembunyikan</span>}{isSample(p) && <span className="tag gold">Contoh</span>}</span></div>
+              <span className="chips-row"><span className={p.stock <= 5 ? 'tag red' : 'tag'}>Stok {p.stock}</span>{!p.active && <span className="tag grey">Disembunyikan</span>}{p.images?.length > 1 && <span className="tag grey">{p.images.length} foto</span>}{isSample(p) && <span className="tag gold">Contoh</span>}</span></div>
             <label className="switch"><input type="checkbox" role="switch" checked={p.active} onChange={() => toggle(p)} aria-label={`Tampilkan ${p.name} di toko`} /><span /></label>
             <div className="row-actions"><button className="button outline small" onClick={() => setEdit(p)} aria-label={`Ubah ${p.name}`}>Ubah</button><button className="button outline small hapus" onClick={() => remove([p])} aria-label={`Hapus ${p.name}`}><Icon name="trash" size={16} />Hapus</button></div>
           </li>
@@ -307,29 +337,39 @@ async function uploadPhoto(file, max = 1200) {
   return db.storage.from('produk').getPublicUrl(path).data.publicUrl
 }
 
+const MAX_PHOTOS = 8
 function ProductForm({ initial, onDone }) {
   const notify = useNotify()
-  const [p, setP] = useState({ ...initial, sizes: initial.sizes.join(', ') })
+  const [loading, setLoading] = useState('')
+  const [p, setP] = useState({ ...initial, images: photosOf(initial), sizes: initial.sizes.join(', ') })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (k) => (e) => setP({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
 
   const upload = async (e) => {
-    const file = e.target.files[0]
-    if (!file) return
+    const files = [...e.target.files]
+    e.target.value = ''
+    if (!files.length) return
+    const room = MAX_PHOTOS - p.images.length
     setBusy(true); setError('')
-    try {
-      const url = await uploadPhoto(file)
-      setP((x) => ({ ...x, image_url: url }))
-      notify('Foto siap. Klik Simpan produk.')
-    } catch (err) { setError(err.message) }
+    let ok = 0, bad = ''
+    for (const file of files.slice(0, room)) {
+      setLoading(`Mengunggah foto ${ok + 1} dari ${Math.min(files.length, room)}…`)
+      try { const url = await uploadPhoto(file); ok++; setP((x) => ({ ...x, images: [...x.images, url] })) } catch (err) { bad = `${file.name}: ${err.message}` }
+    }
+    setLoading('')
+    if (ok) notify(`${ok} foto siap. Klik Simpan produk.`)
+    if (bad) setError(bad)
+    else if (files.length > room) setError(`Paling banyak ${MAX_PHOTOS} foto per produk. Sisanya tidak diunggah.`)
     setBusy(false)
   }
+  const first = (i) => setP({ ...p, images: [p.images[i], ...p.images.filter((_, n) => n !== i)] })
+  const drop = (i) => setP({ ...p, images: p.images.filter((_, n) => n !== i) })
   const save = async (e) => {
     e.preventDefault()
     setBusy(true); setError('')
     const { id, created_at, ...rest } = p
-    const row = { ...rest, price: Math.round(+p.price), stock: Math.round(+p.stock), sizes: [...new Set(p.sizes.split(',').map((s) => s.trim()).filter(Boolean))] }
+    const row = { ...rest, image_url: p.images[0] || null, price: Math.round(+p.price), stock: Math.round(+p.stock), sizes: [...new Set(p.sizes.split(',').map((s) => s.trim()).filter(Boolean))] }
     try {
       if (id) await change(db.from('products').update(row).eq('id', id))
       else {
@@ -347,11 +387,13 @@ function ProductForm({ initial, onDone }) {
   return (
     <form className="fields block product-form" onSubmit={save}>
       <h1>{p.id ? 'Ubah produk' : 'Tambah produk'}</h1>
-      <div className="photo"><Picture product={{ ...p, name: p.name || 'Foto produk' }} />
-        <div className="field"><label htmlFor="foto">Foto produk</label><input id="foto" type="file" accept="image/*" onChange={upload} />
-          <span className="muted">Foto terang dengan latar polos paling bagus. Tanpa foto, yang tampil logo toko.</span>
-        </div>
-      </div>
+      <fieldset className="photos"><legend>Foto produk <small>{p.images.length} dari {MAX_PHOTOS}</small></legend>
+        <ul>{p.images.map((url, i) => (
+          <li key={url}><img src={url} alt={`Foto ${i + 1}`} />{i === 0 ? <b>Utama</b> : <button type="button" className="as-main" onClick={() => first(i)}>Jadikan utama</button>}<button type="button" className="drop" onClick={() => drop(i)} aria-label={`Hapus foto ${i + 1}`}><Icon name="close" size={16} /></button></li>
+        ))}
+          {p.images.length < MAX_PHOTOS && <li><label className="add-photo"><input id="foto" type="file" accept="image/*" multiple onChange={upload} disabled={busy} /><Icon name="plus" /><span>Tambah foto</span></label></li>}</ul>
+        <p className="muted" role="status">{loading || 'Bisa pilih beberapa foto sekaligus: depan, belakang, detail bahan, saat dipakai. Foto utama tampil di daftar produk.'}</p>
+      </fieldset>
       <div className="field"><label htmlFor="f-name">Nama produk</label><input id="f-name" required minLength="2" maxLength="120" value={p.name} onChange={set('name')} /></div>
       <div className="field half"><label htmlFor="f-price">Harga (Rp)</label><input id="f-price" type="number" min="0" max="2000000000" required value={p.price} onChange={set('price')} /></div>
       <div className="field half"><label htmlFor="f-stock">Stok</label><input id="f-stock" type="number" min="0" required value={p.stock} onChange={set('stock')} /></div>
@@ -374,7 +416,6 @@ function ProductForm({ initial, onDone }) {
 
 const SETTINGS = [
   ['whatsapp', 'Nomor WhatsApp toko', 'Contoh: 0812 3456 7890. Pembeli diarahkan ke nomor ini.'],
-  ['payment_info', 'Cara bayar lain', 'Tampil di bawah QRIS, misalnya nama bank, nomor rekening, dan nama pemilik.', true],
   ['announcement', 'Pengumuman', 'Baris kecil di paling atas toko. Kosongkan jika tidak perlu.'],
   ['address', 'Alamat toko', ''],
   ['instagram', 'Instagram', 'Nama akun saja, tanpa tautan.'],
@@ -400,35 +441,19 @@ function Settings({ onChanged }) {
       setError('Nomor WhatsApp harus 9 sampai 15 angka.')
       return document.getElementById('whatsapp').focus()
     }
-    const zones = s.shipping_zones.map((z) => ({ name: z.name.trim(), price: Math.round(+z.price) })).filter((z) => z.name)
-    if (zones.some((z) => !(z.price >= 0) || z.price > 10000000)) return setError('Periksa tarif ongkos kirim. Isi angka saja, misalnya 10000.')
-    if (new Set(zones.map((z) => z.name)).size < zones.length) return setError('Ada nama wilayah yang sama. Bedakan namanya.')
-    const row = { ...Object.fromEntries(SETTINGS.map(([k]) => [k, s[k].trim()])), hero_image: s.hero_image, qris_image: s.qris_image, shipping_zones: zones }
+    const row = { ...Object.fromEntries(SETTINGS.map(([k]) => [k, s[k].trim()])), hero_image: s.hero_image }
     setBusy(true)
-    try { await change(db.from('store_settings').update(row).eq('id', 1)); setS((x) => ({ ...x, shipping_zones: zones })); notify('Info toko tersimpan'); onChanged() } catch (err) { setError(err.message) }
+    try { await change(db.from('store_settings').update(row).eq('id', 1)); notify('Info toko tersimpan'); onChanged() } catch (err) { setError(err.message) }
     setBusy(false)
   }
   return (
     <form className="fields block product-form" onSubmit={save} noValidate>
       <h1>Info toko</h1>
+      <p className="muted">Rekening, QRIS, dan ongkos kirim ada di menu Keuangan.</p>
       {SETTINGS.map(([k, n, hint, area]) => {
         const Tag = area ? 'textarea' : 'input'
         return <div key={k} className="field"><label htmlFor={k}>{n}</label><Tag id={k} rows={area ? 4 : undefined} value={s[k]} onChange={(e) => setS({ ...s, [k]: e.target.value })} />{hint && <span className="muted">{hint}</span>}</div>
       })}
-      <div className="field"><label htmlFor="qris">Gambar QRIS</label>
-        {s.qris_image && <img className="qris-preview" src={s.qris_image} alt="QRIS toko saat ini" />}
-        <input id="qris" type="file" accept="image/*" onChange={upload('qris_image')} />
-        <span className="muted">Ambil dari aplikasi QRIS Anda. Potong rapi supaya kodenya besar dan jelas.</span>
-        {s.qris_image && <button type="button" className="link danger" onClick={() => setS({ ...s, qris_image: null })}>Hapus QRIS</button>}
-      </div>
-      <fieldset className="zones"><legend>Tarif ongkos kirim</legend>
-        <p className="muted">Pembeli memilih wilayah dan langsung melihat totalnya. Di luar daftar ini, Anda yang mengisi ongkirnya per pesanan.</p>
-        {s.shipping_zones.map((z, i) => {
-          const put = (k) => (e) => setS({ ...s, shipping_zones: s.shipping_zones.map((x, n) => (n === i ? { ...x, [k]: e.target.value } : x)) })
-          return <div key={i} className="zone"><input value={z.name} onChange={put('name')} placeholder="Kota Ambon" aria-label={`Nama wilayah ${i + 1}`} /><input type="number" min="0" value={z.price} onChange={put('price')} placeholder="10000" aria-label={`Tarif wilayah ${i + 1}`} /><button type="button" className="icon-button" aria-label={`Hapus wilayah ${i + 1}`} onClick={() => setS({ ...s, shipping_zones: s.shipping_zones.filter((_, n) => n !== i) })}><Icon name="trash" size={20} /></button></div>
-        })}
-        <button type="button" className="button outline small" onClick={() => setS({ ...s, shipping_zones: [...s.shipping_zones, { name: '', price: '' }] })}><Icon name="plus" size={18} />Tambah wilayah</button>
-      </fieldset>
       <div className="field"><label htmlFor="spanduk">Foto spanduk beranda</label>
         {s.hero_image && <img className="hero-preview" src={s.hero_image} alt="Foto spanduk saat ini" />}
         <input id="spanduk" type="file" accept="image/*" onChange={upload('hero_image')} />

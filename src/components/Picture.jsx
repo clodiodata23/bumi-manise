@@ -1,5 +1,7 @@
 import mark from '../assets/mark.webp'
 
+export const photosOf = (p) => (p.images?.length ? p.images : p.image_url ? [p.image_url] : [])
+
 export function Picture({ product, eager, ...rest }) {
   return (
     <div className={product.image_url ? 'picture' : 'picture blank'} {...rest}>

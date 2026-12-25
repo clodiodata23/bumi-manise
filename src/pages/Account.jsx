@@ -5,8 +5,8 @@ import { signedIn, useStored, waLink } from '../lib/util'
 
 const FIELDS = [['name', 'Nama penerima', 'name'], ['phone', 'Nomor WhatsApp', 'tel'], ['address', 'Alamat lengkap', 'street-address'], ['city', 'Kota atau kabupaten', 'address-level2'], ['postal_code', 'Kode pos', 'postal-code']]
 const HELP = [
-  ['Bagaimana cara memesan?', 'Pilih produk, isi alamat, lalu bayar dengan QRIS. Tidak perlu membuat akun.'],
-  ['Bagaimana cara membayar?', 'Setelah memesan, QRIS dan jumlahnya muncul di halaman pesanan. Bayar, lalu unggah tangkapan layarnya di sana.'],
+  ['Bagaimana cara memesan?', 'Pilih produk, isi alamat, lalu bayar dan kirim buktinya. Tidak perlu membuat akun.'],
+  ['Bagaimana cara membayar?', 'Setelah memesan, nomor rekening atau QRIS dan jumlahnya muncul di halaman pesanan. Bayar, lalu unggah tangkapan layarnya di sana.'],
   ['Kapan pesanan dikirim?', 'Setelah penjual menerima pembayaran Anda. Nomor resi muncul di halaman pesanan.'],
   ['Ganti HP, di mana pesanan saya?', 'Buka Pesanan, lalu cari dengan kode pesanan dan nomor WhatsApp Anda.'],
 ]
