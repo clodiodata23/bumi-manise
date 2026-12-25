@@ -172,6 +172,7 @@ function Orders({ preset }) {
   const [orders, setOrders] = useState(null)
   const [error, setError] = useState('')
   const [proof, setProof] = useState(null)
+  const [refuse, setRefuse] = useState(null)
   const [filter, setFilter] = useState(preset)
   useEffect(() => setFilter(preset), [preset])
   const load = useCallback(() => run(db.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(200)).then(setOrders).catch((e) => setError(e.message)), [])
@@ -185,6 +186,21 @@ function Orders({ preset }) {
     try { await change(db.from('orders').update(patch).eq('id', id)); notify(done); ok = true } catch (e) { notify(e.message, true) }
     load()
     return ok
+  }
+  const remove = async (o) => {
+    if (!confirm(`Hapus pesanan ${o.code} dari ${o.customer_name}? Pesanan dan foto buktinya hilang selamanya.${o.paid_amount > 0 ? ` Catatan pembayaran ${rupiah(o.paid_amount)} juga hilang dari Keuangan.` : ''}`)) return
+    try {
+      await change(db.from('orders').delete().eq('id', o.id))
+      let left = false
+      if (o.proof_at || o.proof_path) {
+        try {
+          const files = await run(db.storage.from('bukti').list(o.code))
+          if (files.length) await run(db.storage.from('bukti').remove(files.map((f) => `${o.code}/${f.name}`)))
+        } catch { left = true }
+      }
+      notify(left ? 'Pesanan dihapus, tetapi foto buktinya belum. Hapus lewat Supabase, menu Storage.' : 'Pesanan dihapus', left)
+    } catch (e) { notify(e.message, true) }
+    load()
   }
   if (!orders) return <p className="status">{error || 'Memuat pesanan…'}</p>
   const person = filter.startsWith('akun:') ? filter.slice(5) : ''
@@ -201,14 +217,15 @@ function Orders({ preset }) {
       {error && <p className="error" role="alert">{error}</p>}
       {!list.length && <div className="empty"><Icon name="box" size={56} /><p>{orders.length ? 'Tidak ada pesanan dengan status ini.' : 'Belum ada pesanan. Pesanan baru muncul di sini.'}</p></div>}
       <div className="orders">
-        {list.map((o) => <OrderCard key={o.id} o={o} save={save} check={() => setProof(o)} />)}
+        {list.map((o) => <OrderCard key={o.id} o={o} save={save} check={() => setProof(o)} refuse={() => setRefuse(o)} remove={() => remove(o)} />)}
       </div>
+      {refuse && <Refuse order={refuse} onClose={() => setRefuse(null)} save={save} />}
       {proof && <Proof order={proof} onClose={() => setProof(null)} save={save} next={() => { setProof(null); if (filter) setFilter('dibayar') }} />}
     </>
   )
 }
 
-function OrderCard({ o, save, check }) {
+function OrderCard({ o, save, check, refuse, remove }) {
   const [resi, setResi] = useState(o.tracking_no)
   useEffect(() => setResi(o.tracking_no), [o.tracking_no])
   const at = STEPS.indexOf(o.status)
@@ -218,10 +235,10 @@ function OrderCard({ o, save, check }) {
   const chat = {
     baru: ['Ingatkan pembeli', `${hello} ${bill} Nomor pembayaran dan tempat mengirim bukti ada di halaman pesanan Anda.`],
     dibayar: ['Kabari pembeli', `${hello} Pembayaran ${rupiah(o.paid_amount)} sudah kami terima. Pesanan sedang disiapkan.${less ? ` Ongkos kirim yang belum dibayar ${rupiah(less)}.` : ''}`],
+    batal: ['Kabari pembeli', `${hello} Mohon maaf, pesanan ini dibatalkan.${o.cancel_reason ? ` Alasannya: ${o.cancel_reason}.` : ''}${o.paid_amount > 0 ? ` Pembayaran ${rupiah(o.paid_amount)} akan kami kembalikan. Boleh kirim nomor rekening Anda?` : ''}`],
     dikirim: ['Kabari pembeli', `${hello} Paket sudah dikirim.${o.tracking_no ? ` Nomor resi: ${o.tracking_no}.` : ''}`],
   }[o.status] || ['Chat pembeli', hello]
   const saveShip = (e) => { const v = e.target.value === '' ? null : Math.max(0, Math.round(+e.target.value)); if (v !== o.shipping) save(o.id, { shipping: v }, 'Ongkos kirim tersimpan') }
-  const cancel = () => { if (confirm(o.paid_at ? `Batalkan pesanan ini? Pembeli sudah membayar ${rupiah(o.paid_amount)}, jadi uangnya perlu Anda kembalikan sendiri. Stok kembali otomatis.` : 'Batalkan pesanan ini?')) save(o.id, { status: 'batal' }, 'Pesanan dibatalkan') }
   return (
     <article className="order block">
       <div className="order-head"><div><h2>{o.customer_name}</h2><span className="muted">{o.code}, {waktu(o.created_at)}</span></div><span className={`tag s-${o.status}`}>{STATUS[o.status]}</span></div>
@@ -231,6 +248,7 @@ function OrderCard({ o, save, check }) {
         <li className="sum"><span>Total</span><b>{rupiah(total(o))}</b></li>
         {o.paid_at && <li className="paid"><span>Sudah dibayar{o.pay_method && ` ke ${o.pay_method}`}</span><b>{rupiah(o.paid_amount)}</b></li>}</ul>
       {less > 0 && <div className="hint"><Icon name="alert" size={20} /><span>Ongkir belum dibayar {rupiah(less)}</span><button className="button outline small" onClick={() => save(o.id, { paid_amount: total(o) }, 'Kekurangan dicatat lunas')}>Catat lunas</button></div>}
+      {o.status === 'batal' && o.cancel_reason && <p className="muted">Alasan ditolak: {o.cancel_reason}</p>}
       {o.status === 'batal' && o.paid_amount > 0 && <p className="notice"><Icon name="alert" size={20} /><span>Pembeli sudah membayar {rupiah(o.paid_amount)}. Pastikan uangnya dikembalikan.</span></p>}
       <p className="address"><Icon name="pin" size={20} /><span>{o.address}, {o.city} {o.postal_code}{o.note && <em>Catatan: {o.note}</em>}</span></p>
       <p className={o.buyer_email ? 'buyer ok' : 'buyer'}><Icon name={o.buyer_email ? 'check' : 'alert'} size={18} /><span>{o.buyer_email ? `Akun Google: ${o.buyer_email}` : 'Memesan tanpa akun Google'}</span></p>
@@ -249,10 +267,36 @@ function OrderCard({ o, save, check }) {
         {o.status === 'dikirim' && <button className="button" onClick={() => save(o.id, { status: 'selesai' }, 'Pesanan selesai')}><Icon name="check" size={20} />Tandai selesai</button>}
       </div>
       <details className="more"><summary>Ubah status manual</summary>
-        <div className="manual"><select aria-label="Status" value={o.status} onChange={(e) => (e.target.value === 'batal' ? cancel() : save(o.id, { status: e.target.value }, `Status diubah: ${STATUS[e.target.value]}`))}>{Object.entries(STATUS).filter(([k]) => k !== 'dicek' || o.proof_path).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
-          {o.status !== 'batal' && <button className="link danger" onClick={cancel}>Batalkan pesanan</button>}</div>
+        <div className="manual"><select aria-label="Status" value={o.status} onChange={(e) => (e.target.value === 'batal' ? refuse() : save(o.id, { status: e.target.value, cancel_reason: '' }, `Status diubah: ${STATUS[e.target.value]}`))}>{Object.entries(STATUS).filter(([k]) => k !== 'dicek' || o.proof_path).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+</div>
       </details>
+      <div className="order-foot">
+        {o.status !== 'batal' && o.status !== 'selesai' && <button className="button outline small hapus" onClick={refuse}><Icon name="close" size={16} />{o.paid_at ? 'Batalkan pesanan' : 'Tolak pesanan'}</button>}
+        {['baru', 'batal'].includes(o.status) && <button className="button outline small hapus" onClick={remove}><Icon name="trash" size={16} />Hapus</button>}
+      </div>
     </article>
+  )
+}
+
+const NO = ['Stok habis', 'Alamat tidak bisa dijangkau', 'Data pemesan tidak jelas', 'Pembayaran tidak diterima']
+function Refuse({ order: o, onClose, save }) {
+  const ref = useRef(null)
+  const [why, setWhy] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (!ref.current.open) ref.current.showModal() }, [])
+  const name = o.paid_at ? 'Batalkan pesanan' : 'Tolak pesanan'
+  const go = async (e) => { e.preventDefault(); setBusy(true); const ok = await save(o.id, { status: 'batal', cancel_reason: why.trim() }, o.paid_at ? 'Pesanan dibatalkan' : 'Pesanan ditolak'); setBusy(false); if (ok) onClose() }
+  return (
+    <dialog ref={ref} className="proof-view" onClose={onClose} onClick={(e) => e.target === ref.current && onClose()} aria-label={name}>
+      <form className="stack" onSubmit={go}>
+        <div className="proof-head"><div><span className="muted">{o.customer_name}, {o.code}</span><h2>{name}</h2></div><button type="button" className="icon-button" onClick={onClose} aria-label="Tutup"><Icon name="close" /></button></div>
+        {o.paid_at && <p className="notice"><Icon name="alert" size={20} /><span>Pembeli sudah membayar {rupiah(o.paid_amount)}. Uangnya perlu Anda kembalikan sendiri. Stok kembali otomatis.</span></p>}
+        {!o.paid_at && o.status === 'dicek' && <p className="notice"><Icon name="alert" size={20} /><span>Pembeli sudah mengirim bukti bayar. Pastikan dulu apakah uangnya masuk.</span></p>}
+        <div className="chips-row">{NO.map((r) => <button type="button" key={r} className="button outline small" aria-pressed={why === r} onClick={() => setWhy(r)}>{r}</button>)}</div>
+        <div className="field"><label htmlFor="alasan">Alasan yang dilihat pembeli</label><input id="alasan" required maxLength="200" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Pilih di atas atau tulis sendiri" /></div>
+        <div className="order-actions"><button type="button" className="button outline" onClick={onClose}>Kembali</button><button className="button danger-fill" disabled={busy || !why.trim()}>{name}</button></div>
+      </form>
+    </dialog>
   )
 }
 
@@ -297,7 +341,7 @@ function Proof({ order: o, onClose, save, next }) {
         ) : <>
           <div className="field"><label htmlFor="uang">Jumlah uang yang masuk</label><input id="uang" inputMode="numeric" autoComplete="off" value={money} onChange={(e) => { const d = e.target.value.replace(/\D/g, '').slice(0, 10); setMoney(d && rupiah(+d)) }} placeholder="Ketik sesuai mutasi rekening" aria-describedby="cocok" />
             <p id="cocok" className={`match${money === '' ? '' : gap === 0 ? ' yes' : gap > 0 ? ' more-than' : ' no'}`} role="status">{money === '' ? 'Lihat mutasi rekening atau aplikasi QRIS Anda. Foto bukti saja bisa dipalsukan.' : gap === 0 ? 'Cocok dengan pesanan.' : gap > 0 ? `Lebih ${rupiah(gap)} dari pesanan.` : `Kurang ${rupiah(-gap)} dari pesanan.`}</p></div>
-          <div className="order-actions">{o.status === 'dicek' && <button className={gap < 0 && money ? 'button danger-fill' : 'button outline'} disabled={busy} onClick={() => setReject(true)}>Tolak</button>}<button className="button" disabled={busy || !enough} onClick={approve}>Setujui dan proses</button></div>
+          <div className="order-actions">{o.status === 'dicek' && <button className={gap < 0 && money ? 'button danger-fill' : 'button outline'} disabled={busy} onClick={() => setReject(true)}>Tolak bukti</button>}<button className="button" disabled={busy || !enough} onClick={approve}>Setujui dan proses</button></div>
         </>)}
       </>}
     </dialog>

@@ -98,8 +98,10 @@ Di halaman admin:
 2. Pembeli membayar, lalu mengirim foto bukti. Status menjadi **Pembayaran dicek**.
 3. Di admin, klik **Cek pembayaran**, lihat mutasi rekening, lalu ketik jumlah uang yang masuk.
    - Cocok: klik **Setujui dan proses**. Stok berkurang dan uangnya tercatat di Keuangan.
-   - Kurang: klik **Tolak** dan pilih alasannya. Pembeli bisa mengirim ulang.
+   - Kurang: klik **Tolak bukti** dan pilih alasannya. Pembeli bisa mengirim ulang.
 4. Isi nomor resi, klik **Kirim pesanan**, lalu **Tandai selesai** setelah barang sampai.
+
+**Tolak pesanan** membatalkan pesanan dan menampilkan alasannya ke pembeli. **Hapus** menghilangkan pesanan selamanya, dan hanya bisa untuk pesanan yang belum dibayar atau sudah dibatalkan.
 
 Jangan menyetujui hanya dari fotonya, karena tangkapan layar bisa dipalsukan.
 Pesanan yang dibatalkan mengembalikan stok otomatis. Kalau sudah dibayar, uangnya Anda kembalikan sendiri; jumlahnya terlihat di Keuangan.

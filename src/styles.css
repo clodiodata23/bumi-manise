@@ -458,6 +458,7 @@ button.stat:hover { background: var(--pilih); }
 /* Tahap pesanan dan cek pembayaran */
 .track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; } .track li { padding-top: 7px; border-top: 4px solid var(--garis); font-size: .7rem; color: #7b847d; } .track .on { border-color: var(--hutan); color: var(--teks); } .track [aria-current] { font-weight: 650; }
 .plain .sum { border: 0; font-weight: 650; } .plain .sum b { font-weight: 700; } .plain .paid { border: 0; margin-top: -8px; color: var(--hutan); font-weight: 550; }
+.order-foot { display: flex; flex-wrap: wrap; gap: 8px; } .order-foot:empty { display: none; } .proof-view [aria-pressed='true'] { background: var(--malam); border-color: var(--malam); color: #fff; }
 .manual { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-bottom: 6px; } .manual select { flex: 1; min-width: 180px; }
 .match { font-size: .82rem; color: var(--redup); } .match.yes, .match.more-than, .match.no { padding: 8px 12px; border-radius: 10px; font-weight: 600; } .match.yes { background: var(--pilih); color: var(--hutan); } .match.more-than { background: #fdf0d2; color: #5c3d00; } .match.no { background: #fbe9e6; color: #96291f; }
 .danger-fill { background: #a02d23; border-color: #a02d23; } .danger-fill:hover { background: #8a251c; }
