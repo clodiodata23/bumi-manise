@@ -1,0 +1,56 @@
+// Akses Supabase untuk halaman toko. Sengaja memakai fetch biasa supaya ringan;
+// pustaka supabase-js hanya dimuat di halaman admin.
+// Kunci "publishable" memang boleh terlihat publik: yang menjaga data adalah aturan RLS di database.
+export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://coikzwlxzahdxdfatygj.supabase.co'
+export const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_zdpYIdkd3zZlofrAsuXQLQ_QYNJkba9'
+export const DEMO = import.meta.env.VITE_DEMO === '1'
+
+const OFFLINE = 'Tidak bisa terhubung ke toko. Periksa internet Anda lalu coba lagi.'
+
+async function call(path, options = {}) {
+  let res
+  try {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+      ...options,
+      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+    })
+  } catch {
+    throw new Error(OFFLINE)
+  }
+  const body = await res.json().catch(() => null)
+  if (!res.ok) {
+    // P0001 = pesan yang kita tulis sendiri di database, aman ditampilkan ke pembeli
+    throw new Error(body?.code === 'P0001' ? body.message : 'Toko sedang bermasalah. Coba lagi sebentar lagi.')
+  }
+  return body
+}
+
+export async function loadStore() {
+  if (DEMO) {
+    const { default: rows } = await import('./contoh.json')
+    return { products: rows.map((p) => ({ ...p, id: p.slug })), settings: { whatsapp: '', payment_info: '', announcement: '', address: '', instagram: '' } }
+  }
+  const [products, settings] = await Promise.all([
+    call('products?select=*&active=is.true&order=featured.desc,created_at.desc,name.asc'),
+    call('store_settings?select=*&id=eq.1'),
+  ])
+  return { products, settings: settings[0] || {} }
+}
+
+export async function createOrder(customer, lines) {
+  if (DEMO) {
+    return { code: 'BM-CONTOH0001', subtotal: lines.reduce((s, l) => s + l.product.price * l.qty, 0) }
+  }
+  return call('rpc/create_order', {
+    method: 'POST',
+    body: JSON.stringify({
+      customer,
+      items: lines.map((l) => ({ product_id: l.product.id, size: l.size, qty: l.qty })),
+    }),
+  })
+}
+
+export async function trackOrder(code, phone) {
+  if (DEMO) return null
+  return call('rpc/track_order', { method: 'POST', body: JSON.stringify({ p_code: code, p_phone: phone }) })
+}
