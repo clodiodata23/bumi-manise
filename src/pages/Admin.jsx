@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { createClient } from '@supabase/supabase-js'
+import { db } from '../lib/db'
+import { idleTooLong, markAdmin, signOut, touch } from '../lib/auth'
 import mark from '../assets/mark.webp'
 import { DEMO, SUPABASE_KEY, SUPABASE_URL } from '../lib/api'
 import { CATEGORIES, rupiah, STATUS, waLink } from '../lib/util'
@@ -10,7 +11,6 @@ import Icon from '../components/Icon'
 import { shrink } from '../lib/photo'
 import samples from '../lib/contoh.json'
 
-const db = createClient(SUPABASE_URL, SUPABASE_KEY)
 // Pesan galat dari server diterjemahkan supaya jelas apa yang harus dilakukan.
 const explain = (error) => {
   const m = error.message || ''
@@ -32,9 +32,10 @@ const Notify = createContext(() => {})
 const useNotify = () => useContext(Notify)
 
 const TABS = ['ringkasan', 'pesanan', 'produk', 'keuangan', 'toko']
-export default function Admin({ section, onChanged }) {
+export default function Admin({ section, google, onChanged }) {
   const [who, setWho] = useState('loading') // loading | out | denied | error | admin
   const [email, setEmail] = useState('')
+  const [note, setNote] = useState('')
   const [tab, setTab] = useState(TABS.includes(section) ? section : 'ringkasan')
   const [preset, setPreset] = useState('')
   const open = (id, filter = '') => { setPreset(filter); setTab(id); window.scrollTo(0, 0) }
@@ -53,6 +54,9 @@ export default function Admin({ section, onChanged }) {
       setEmail(session.user.email)
       const { data, error } = await db.rpc('am_i_admin')
       if (error) return setWho((w) => (w === 'admin' ? w : 'error')) // koneksi putus bukan berarti bukan admin
+      if (data && idleTooLong()) { setNote('Anda keluar otomatis karena lama tidak aktif. Silakan masuk lagi.'); await signOut(); return setWho('out') }
+      if (data) { touch(); setNote('') }
+      markAdmin(session.user.id, !!data)
       setWho(data ? 'admin' : 'denied')
     }
     db.auth.getSession().then(({ data }) => check(data.session))
@@ -62,7 +66,17 @@ export default function Admin({ section, onChanged }) {
     return () => data.subscription.unsubscribe()
   }, [])
 
-  if (who === 'out') return <Login db={db} />
+  // Setiap sentuhan memperpanjang waktu. Satu jam tanpa kegiatan, admin keluar sendiri.
+  useEffect(() => {
+    if (who !== 'admin') return
+    let last = 0
+    const act = () => { if (Date.now() - last > 15000 && !idleTooLong()) { last = Date.now(); touch() } }
+    const id = setInterval(async () => { if (idleTooLong()) { setNote('Anda keluar otomatis karena lama tidak aktif. Silakan masuk lagi.'); await signOut(); setWho('out') } }, 20000)
+    addEventListener('pointerdown', act); addEventListener('keydown', act)
+    return () => { clearInterval(id); removeEventListener('pointerdown', act); removeEventListener('keydown', act) }
+  }, [who])
+  const leave = async () => { await signOut(); markAdmin(null); setWho('out') }
+  if (who === 'out') return <Login db={db} google={google} note={note} />
   return (
     <Notify.Provider value={notify}>
     <div className={who === 'admin' ? 'admin in' : 'admin'}>
@@ -77,13 +91,13 @@ export default function Admin({ section, onChanged }) {
         )}
  <span className="grow" />
         <a className="button soft small to-store" href="#/"><Icon name="back" size={18} />Kembali ke toko</a>
-        {(who === 'admin' || who === 'denied') && <button className="button outline small" onClick={() => db.auth.signOut()}>Keluar</button>}
+        {(who === 'admin' || who === 'denied') && <button className="button outline small" onClick={leave}>Keluar</button>}
       </div></header>
       <main className="wrap section first">
         {who === 'loading' && <p className="status">Memeriksa akun…</p>}
         {who === 'demo' && <div className="empty"><Icon name="store" size={48} /><h1>Ini hanya pratinjau</h1><p>Untuk masuk dan mengelola produk, buka toko Anda yang sebenarnya.</p><a className="button" href="https://bumi-manise.pages.dev/#/admin" target="_blank" rel="noreferrer">Buka admin toko</a></div>}
         {who === 'error' && <div className="empty"><h1>Belum bisa memeriksa akun</h1><p>Periksa internet lalu muat ulang halaman ini.</p><button className="button" onClick={() => location.reload()}>Muat ulang</button></div>}
-        {who === 'denied' && <div className="empty"><h1>Akun ini belum menjadi admin</h1><p>{email} sudah masuk, tetapi belum terdaftar sebagai admin toko. Ikuti langkah “Membuat admin” di PANDUAN.md.</p></div>}
+        {who === 'denied' && <div className="empty"><Icon name="lock" size={48} /><h1>Halaman ini khusus pengelola toko</h1><p>{email} tidak punya izin untuk membukanya.</p><a className="button" href="#/">Kembali belanja</a></div>}
         {who === 'admin' && tab === 'ringkasan' && <Dashboard open={open} />}
         {who === 'admin' && tab === 'pesanan' && <Orders preset={preset} />}
         {who === 'admin' && tab === 'produk' && <Products onChanged={onChanged} />}
@@ -127,6 +141,7 @@ function Dashboard({ open }) {
     !d.shop.whatsapp && ['Isi nomor WhatsApp supaya pembeli bisa menghubungi Anda', 'toko'],
     !d.shop.qris_image && !d.shop.payment_accounts.length && ['Isi nomor rekening atau QRIS supaya pembeli tahu harus membayar ke mana', 'keuangan', 'atur'],
     !d.shop.shipping_zones.length && ['Isi tarif ongkos kirim supaya total langsung terhitung', 'keuangan', 'atur'],
+    !d.shop.require_login && ['Wajibkan login Google supaya pesanan iseng berkurang', 'toko'],
     sample > 0 && [`${sample} produk contoh masih dijual. Ganti dengan produk asli.`, 'produk'],
   ].filter(Boolean)
   return (
@@ -214,6 +229,7 @@ function OrderCard({ o, save, check }) {
       {less > 0 && <div className="hint"><Icon name="alert" size={20} /><span>Ongkir belum dibayar {rupiah(less)}</span><button className="button outline small" onClick={() => save(o.id, { paid_amount: total(o) }, 'Kekurangan dicatat lunas')}>Catat lunas</button></div>}
       {o.status === 'batal' && o.paid_amount > 0 && <p className="notice"><Icon name="alert" size={20} /><span>Pembeli sudah membayar {rupiah(o.paid_amount)}. Pastikan uangnya dikembalikan.</span></p>}
       <p className="address"><Icon name="pin" size={20} /><span>{o.address}, {o.city} {o.postal_code}{o.note && <em>Catatan: {o.note}</em>}</span></p>
+      <p className={o.buyer_email ? 'buyer ok' : 'buyer'}><Icon name={o.buyer_email ? 'check' : 'alert'} size={18} /><span>{o.buyer_email ? `Akun Google: ${o.buyer_email}` : 'Memesan tanpa akun Google'}</span></p>
       {o.payment_note && o.status === 'baru' && <p className="notice"><Icon name="alert" size={20} /><span>Bukti ditolak: {o.payment_note}. Menunggu bukti baru.</span></p>}
       {o.proof_path && <button className="proof-row" onClick={check}><Icon name="image" /><span><strong>Lihat bukti bayar</strong><small>Dikirim {waktu(o.proof_at)}</small></span><Icon name="next" size={20} /></button>}
       {['baru', 'dibayar'].includes(o.status) && <div className="order-edit">
@@ -420,6 +436,30 @@ const SETTINGS = [
   ['address', 'Alamat toko', ''],
   ['instagram', 'Instagram', 'Nama akun saja, tanpa tautan.'],
 ]
+// Tombolnya hanya mau menyala kalau Google sudah dipasang di Supabase, supaya pembeli tidak terkunci.
+function GoogleSwitch({ on, onSaved }) {
+  const notify = useNotify()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const flip = async () => {
+    setBusy(true); setError('')
+    try {
+      if (!on) {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } }).catch(() => null)
+        if (!res?.ok) throw new Error('Belum bisa memeriksa Google. Coba lagi sebentar lagi.')
+        if (!(await res.json()).external?.google) throw new Error('Google belum dipasang di Supabase. Ikuti bagian “Login Google” di PANDUAN.md, lalu nyalakan lagi.')
+      }
+      await change(db.from('store_settings').update({ require_login: !on }).eq('id', 1))
+      notify(on ? 'Pembeli bisa memesan tanpa masuk' : 'Pembeli wajib masuk dengan Google'); onSaved(!on)
+    } catch (e) { setError(e.message) }
+    setBusy(false)
+  }
+  return (
+    <section className="block safety"><Icon name="lock" /><div><h2>Pembeli wajib masuk dengan Google</h2><p className="muted">Produk tetap bisa dilihat siapa saja. Saat mau memesan, pembeli masuk dengan akun Google dan emailnya tercatat di pesanan.</p>{error && <p className="error" role="alert">{error}</p>}</div>
+      <label className="switch"><input type="checkbox" role="switch" checked={on} disabled={busy} onChange={flip} aria-label="Pembeli wajib masuk dengan Google" /><span /></label></section>
+  )
+}
+
 function Settings({ onChanged }) {
   const notify = useNotify()
   const [s, setS] = useState(null)
@@ -447,6 +487,7 @@ function Settings({ onChanged }) {
     setBusy(false)
   }
   return (
+    <><GoogleSwitch on={s.require_login} onSaved={(v) => { setS((x) => ({ ...x, require_login: v })); onChanged() }} />
     <form className="fields block product-form" onSubmit={save} noValidate>
       <h1>Info toko</h1>
       <p className="muted">Rekening, QRIS, dan ongkos kirim ada di menu Keuangan.</p>
@@ -462,6 +503,6 @@ function Settings({ onChanged }) {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="button" disabled={busy}>{busy ? 'Menunggu…' : 'Simpan info toko'}</button>
-    </form>
+    </form></>
   )
 }

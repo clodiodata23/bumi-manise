@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { BuyerGate } from '../components/SignIn'
 import { useStore } from '../App'
 import { payWays } from '../components/Payment'
 import { Picture } from '../components/Picture'
@@ -16,18 +17,21 @@ const FIELDS = [
 ]
 
 export default function Checkout() {
-  const { lines, total, clearCart, settings, reload } = useStore()
+  const { lines, count, total, clearCart, settings, reload, account } = useStore()
   const [form, setForm] = useStored('bm-alamat', {})
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState('')
   const zones = settings.shipping_zones || []
+  useEffect(() => { if (account?.google && account.name) setForm((f) => (f.name ? f : { ...f, name: account.name })) }, [account, setForm])
   const ways = payWays(settings).map((w) => w.name)
   const zone = zones.find((z) => z.name === form.zone)
 
   if (!lines.length) {
     return <div className="wrap section empty"><Icon name="bag" size={48} /><h1>Keranjang masih kosong</h1><p>Pilih produk dulu, lalu kembali ke sini untuk memesan.</p><a className="button" href="#/produk">Lihat produk</a></div>
   }
+
+  if (settings.require_login && !account?.google && !account?.admin) return <BuyerGate count={count} />
 
   const submit = async (e) => {
     e.preventDefault()
@@ -40,7 +44,7 @@ export default function Checkout() {
     setBusy(true); setFail('')
     try {
       const order = await createOrder({ ...form, zone: zone ? zone.name : '' }, lines)
-      remember({ code: order.code, phone: form.phone, total: order.subtotal + (order.shipping || 0), at: Date.now(), items: lines.map((l) => ({ id: l.id, name: l.product.name, size: l.size, qty: l.qty })) })
+      remember({ code: order.code, phone: form.phone, total: order.subtotal + (order.shipping || 0), at: Date.now(), own: !!account, items: lines.map((l) => ({ id: l.id, name: l.product.name, size: l.size, qty: l.qty })) })
       setForm((f) => ({ ...f, note: '' }))
       go(`/cek-pesanan?kode=${order.code}`)
       clearCart()
@@ -58,6 +62,7 @@ export default function Checkout() {
       <form className="checkout" onSubmit={submit} noValidate>
         <div className="fields block">
           <h2><Icon name="pin" />Alamat kirim</h2>
+          {account && <p className="who"><Icon name="check" size={18} /><span>Memesan sebagai {account.email}</span></p>}
           {FIELDS.map((f) => {
             const Tag = f.area ? 'textarea' : 'input'
             const help = errors[f.id] || f.hint

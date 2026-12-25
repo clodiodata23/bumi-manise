@@ -332,7 +332,7 @@ input::file-selector-button { font: inherit; font-weight: 600; margin-right: 12p
 .account { max-width: 620px; display: grid; gap: 14px; }
 .me { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
 .me > span { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--hutan); color: #fff; font-size: 1.3rem; font-weight: 600; }
-.me h1 { font-size: 1.25rem; }
+.me > div { flex: 1; min-width: 0; overflow-wrap: anywhere; } .me h1 { font-size: 1.25rem; }
 .menu { background: #fff; border-radius: var(--k); padding: 4px 16px; }
 .menu li + li { border-top: 1px solid var(--garis); }
 .menu a { display: flex; align-items: center; gap: 14px; padding-block: 14px; font-weight: 550; }
@@ -346,6 +346,17 @@ input::file-selector-button { font: inherit; font-weight: 600; margin-right: 12p
 .manage > div { flex: 1 1 260px; display: flex; align-items: center; gap: 14px; } .manage svg { flex: none; }
 .manage span { display: grid; } .manage strong { font-weight: 600; } .manage small { opacity: .78; font-size: .8rem; }
 .manage p { display: flex; gap: 8px; } .manage .button { background: #fff; border-color: #fff; color: var(--malam); }
+
+/* Masuk */
+.signin { max-width: 400px; margin: 2vh auto 0; display: grid; gap: 14px; padding: 26px 24px; } .signin h1 { font-size: 1.3rem; margin-bottom: -8px; }
+.signin-icon { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: var(--pilih); color: var(--hutan); }
+.assure { display: grid; gap: 6px; font-size: .82rem; } .assure li { display: flex; gap: 8px; align-items: flex-start; } .assure svg { flex: none; color: var(--hutan); } .signin .link { justify-self: center; }
+.staff { display: flex; align-items: center; gap: 12px; padding-top: 16px; border-top: 1px solid var(--garis); } .staff span { flex: 1; display: grid; } .staff strong { font-weight: 600; } .staff small { color: var(--redup); font-size: .8rem; } .staff svg { color: var(--hutan); } .staff:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.buyer-in { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: center; } .buyer-in .button { width: auto; } .buyer-in .error, .buyer-in .inside-app { grid-column: 1 / -1; } @media (max-width: 560px) { .buyer-in { grid-template-columns: 1fr; } .buyer-in .button { width: 100%; } }
+.inside-app { display: grid; gap: 10px; }
+.who, .buyer { display: flex; align-items: center; gap: 8px; font-size: .82rem; font-weight: 550; } .who span, .buyer span { min-width: 0; overflow-wrap: anywhere; } .who svg, .buyer svg { flex: none; } .who, .buyer.ok { color: var(--hutan); } .buyer { color: #6f4a00; }
+.or { display: flex; align-items: center; gap: 12px; color: var(--redup); font-size: .8rem; } .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--garis); }
+.safety { max-width: 700px; display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start; margin-bottom: 14px; } .safety > svg { color: var(--hutan); } .safety h2 { font-size: .95rem; margin-bottom: 3px; } .safety .error { margin-top: 8px; }
 
 /* Kaki halaman */
 .footer { border-top: 1px solid var(--garis); padding-block: 24px; }

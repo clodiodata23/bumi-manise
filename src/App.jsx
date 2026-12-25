@@ -2,7 +2,8 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useM
 import mark from './assets/mark.webp'
 import logo from './assets/logo.webp'
 import { DEMO, loadStore } from './lib/api'
-import { CATEGORIES, goBack, rupiah, signedIn, useRoute, useStored } from './lib/util'
+import { CATEGORIES, goBack, rupiah, useRoute, useStored } from './lib/util'
+import { account as readAccount, checkAdmin, returning } from './lib/auth'
 import Icon from './components/Icon'
 import Search from './components/Search'
 import BuySheet from './components/BuySheet'
@@ -13,6 +14,7 @@ import Catalog, { Favorites } from './pages/Catalog'
 import Product from './pages/Product'
 import Checkout from './pages/Checkout'
 import Track from './pages/Track'
+import SignIn from './pages/SignIn'
 
 const Admin = lazy(() => import('./pages/Admin'))
 const Store = createContext(null)
@@ -26,7 +28,20 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false)
   const [sheet, setSheet] = useState(null)
   const [snack, setSnack] = useState(null)
+  const [account, setAccount] = useState(readAccount)
+  const [entering, setEntering] = useState(!!returning)
   const timer = useRef()
+  useEffect(() => {
+    const read = () => setAccount(readAccount())
+    addEventListener('bm-akun', read); addEventListener('storage', read)
+    checkAdmin()
+    // Baru kembali dari halaman Google.
+    returning?.then((problem) => {
+      read(); setEntering(false)
+      if (problem) { setSnack({ id: 'masuk', bad: true, text: problem }); timer.current = setTimeout(() => setSnack(null), 7000) }
+    })
+    return () => { removeEventListener('bm-akun', read); removeEventListener('storage', read) }
+  }, [])
 
   const reload = useCallback(() => {
     setState((s) => ({ ...s, status: s.products.length ? 'ready' : 'loading' }))
@@ -60,7 +75,7 @@ export default function App() {
   }
 
   const store = {
-    ...state, reload, lines, add, setQty,
+    ...state, account, reload, lines, add, setQty,
     favorites,
     toggleFavorite: (id) => setFavorites((f) => (f.includes(id) ? f.filter((x) => x !== id) : [id, ...f])),
     choose: (product, mode, startQty) => setSheet({ product, mode, startQty }),
@@ -73,8 +88,9 @@ export default function App() {
   const [page, arg] = route.parts
   useEffect(() => { setCartOpen(false); setSheet(null) }, [route.path])
 
+  if (entering) return <p className="wrap status" role="status">Sedang masuk…</p>
   if (page === 'admin') {
-    return <Suspense fallback={<p className="wrap status">Memuat halaman admin…</p>}><Admin section={arg} onChanged={reload} /></Suspense>
+    return <Suspense fallback={<p className="wrap status">Memuat halaman admin…</p>}><Admin section={arg} google={!!state.settings.require_login} onChanged={reload} /></Suspense>
   }
 
   let view
@@ -86,6 +102,7 @@ export default function App() {
   else if (page === 'pesan') view = <Checkout />
   else if (page === 'favorit') view = <Favorites />
   else if (page === 'akun') view = <Account />
+  else if (page === 'masuk') view = account ? <Account /> : <SignIn />
   else if (page === 'cek-pesanan') view = <Track key={route.query.get('kode')} query={route.query} />
   else view = <NotFound />
 
@@ -102,14 +119,14 @@ export default function App() {
       <Cart open={cartOpen} onClose={() => setCartOpen(false)} />
       {sheet && <BuySheet key={sheet.product.id + sheet.mode} {...sheet} onClose={() => setSheet(null)} />}
       <div className="snack-area" role="status" aria-live="polite">
-        {snack && <p key={snack.id} className={snack.ok ? 'snack ok' : 'snack'}><Icon name="check" size={20} />{snack.text}<button onClick={store.openCart}>Lihat keranjang</button></p>}
+        {snack && <p key={snack.id} className={snack.ok ? 'snack ok' : 'snack'}><Icon name={snack.bad ? 'alert' : 'check'} size={20} />{snack.text}{!snack.bad && <button onClick={store.openCart}>Lihat keranjang</button>}</p>}
       </div>
     </Store.Provider>
   )
 }
 
 function Header({ route }) {
-  const { count, openCart } = useStore()
+  const { count, openCart, account } = useStore()
   const [page, arg] = route.parts
   const current = page === 'produk' && !arg ? (route.query.get('cari') ? null : route.query.get('kategori') || 'semua') : null
   const title = { pesan: 'Pemesanan', 'cek-pesanan': route.query.get('kode') ? 'Detail pesanan' : null }[page]
@@ -127,7 +144,7 @@ function Header({ route }) {
           <a href="#/cek-pesanan" aria-current={page === 'cek-pesanan' ? 'page' : undefined}><Icon name="box" />Pesanan</a>
           <a href="#/akun" aria-current={page === 'akun' ? 'page' : undefined}><Icon name="user" />Akun</a>
         </nav>
-        <a className="admin-link" href={signedIn() ? '#/admin/produk' : '#/admin'}><Icon name="store" size={18} />{signedIn() ? 'Kelola toko' : 'Masuk admin'}</a>
+        {account?.admin ? <a className="admin-link" href="#/admin/produk"><Icon name="store" size={18} />Kelola toko</a> : !account && <a className="admin-link" href="#/masuk"><Icon name="user" size={18} />Masuk</a>}
         <a className="icon-button fav-link" href="#/favorit" aria-label="Favorit"><Icon name="heart" size={23} /></a>
         <button className="icon-button cart-button" onClick={openCart} aria-label={`Buka keranjang, ${count} barang`}>
           <Icon name="bag" size={24} />{count > 0 && <b>{count > 99 ? '99+' : count}</b>}

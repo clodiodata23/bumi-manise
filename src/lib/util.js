@@ -33,8 +33,6 @@ const parse = () => {
   return { path, parts: path.split('/').filter(Boolean).map(decodeURIComponent), query: new URLSearchParams(query) }
 }
 export const go = (to) => { location.hash = to }
-// Ada sesi admin di perangkat ini? Hanya untuk tampilan menu; izin sebenarnya dicek database.
-export const signedIn = () => { try { return Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)) } catch { return false } }
 let moves = 0
 export const goBack = () => (moves > 0 ? history.back() : go('/'))
 

@@ -79,7 +79,9 @@ insert into private.admins (user_id)
 select id from auth.users where email = 'EMAIL-ANDA';
 ```
 
-3. Buka toko, klik tombol hijau **Masuk admin** di atas, lalu masuk.
+3. Buka toko, klik **Masuk** di atas, pilih **Pengelola toko**, lalu masuk.
+
+Admin keluar sendiri setelah satu jam tanpa kegiatan.
 
 ## 4. Sebelum toko dibuka
 
@@ -91,7 +93,7 @@ Di halaman admin:
 
 ## 5. Alur pesanan dan pembayaran
 
-1. Pembeli memesan tanpa login. Nomor rekening, QRIS, dan jumlahnya langsung tampil.
+1. Pembeli memesan (dengan akun Google kalau diwajibkan). Nomor rekening, QRIS, dan jumlahnya langsung tampil.
    Kalau wilayahnya di luar daftar tarif, pembeli bisa membayar harga barang dulu dan ongkirnya menyusul.
 2. Pembeli membayar, lalu mengirim foto bukti. Status menjadi **Pembayaran dicek**.
 3. Di admin, klik **Cek pembayaran**, lihat mutasi rekening, lalu ketik jumlah uang yang masuk.
@@ -101,6 +103,31 @@ Di halaman admin:
 
 Jangan menyetujui hanya dari fotonya, karena tangkapan layar bisa dipalsukan.
 Pesanan yang dibatalkan mengembalikan stok otomatis. Kalau sudah dibayar, uangnya Anda kembalikan sendiri; jumlahnya terlihat di Keuangan.
+
+## 6. Login Google untuk pembeli
+
+Cukup sekali. Selama belum dipasang, pembeli tetap bisa memesan tanpa masuk.
+
+**A. Di Google** (https://console.cloud.google.com)
+
+1. Buat proyek baru, beri nama `Bumi Manise`.
+2. Cari **Google Auth Platform**, klik **Get started**. Isi nama aplikasi `Bumi Manise` dan email Anda. Untuk **Audience** pilih **External**.
+3. Buka **Clients > Create client**, pilih **Web application**.
+   - **Authorized JavaScript origins**: `https://bumi-manise.pages.dev`
+   - **Authorized redirect URIs**: `https://hxaasahwfcwmjhdcgrbh.supabase.co/auth/v1/callback`
+4. Klik **Create**. Simpan **Client ID** dan **Client secret** yang muncul.
+5. Buka **Audience**. Kalau statusnya masih **Testing**, klik **Publish app**. Tanpa ini, hanya akun yang Anda daftarkan yang bisa masuk.
+
+**B. Di Supabase**, proyek **Bumi Manise**
+
+1. **Authentication > Sign In / Providers > Google**: nyalakan, tempel Client ID dan Client secret, lalu **Save**.
+2. **Authentication > URL Configuration**:
+   - **Site URL**: `https://bumi-manise.pages.dev`
+   - **Redirect URLs**: tambahkan `https://bumi-manise.pages.dev/**`
+
+**C. Di toko**: masuk sebagai admin, buka **Info toko**, nyalakan **Pembeli wajib masuk dengan Google**.
+
+Client secret hanya ditempel di Supabase. Jangan dimasukkan ke folder ini, GitHub, atau chat.
 
 ## Isi folder
 

@@ -1,19 +1,18 @@
 // Akses Supabase untuk halaman toko. Sengaja memakai fetch biasa supaya ringan;
 // pustaka supabase-js hanya dimuat di halaman admin.
-// Kunci "publishable" memang boleh terlihat publik: yang menjaga data adalah aturan RLS di database.
-export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://hxaasahwfcwmjhdcgrbh.supabase.co'
-export const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_KEY || 'sb_publishable_NSGaJ2ltLiB74SOJCn36Og_YUW0HzzE'
-export const DEMO = import.meta.env.VITE_DEMO === '1'
+import { token } from './auth'
+import { DEMO, SUPABASE_KEY, SUPABASE_URL } from './config'
+export { DEMO, SUPABASE_KEY, SUPABASE_URL }
 let demoOrder = null
 
 const OFFLINE = 'Tidak bisa terhubung ke toko. Periksa internet Anda lalu coba lagi.'
 
-async function call(path, options = {}) {
+async function call(path, options = {}, bearer) {
   let res
   try {
     res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
       ...options,
-      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', ...(bearer && { Authorization: `Bearer ${bearer}` }) },
     })
   } catch {
     throw new Error(OFFLINE)
@@ -29,7 +28,7 @@ async function call(path, options = {}) {
 export async function loadStore() {
   if (DEMO) {
     const { default: rows } = await import('./contoh.json')
-    return { products: rows.map((p) => ({ ...p, id: p.slug })), settings: { whatsapp: '', payment_info: '', payment_accounts: [{ name: 'Bank contoh', number: '0000 0000 0000', holder: 'Nama pemilik' }], announcement: '', address: '', instagram: '', hero_image: null, qris_image: null, shipping_zones: [{ name: 'Kota Ambon', price: 10000 }, { name: 'Maluku lainnya', price: 35000 }] } }
+    return { products: rows.map((p) => ({ ...p, id: p.slug })), settings: { whatsapp: '', payment_info: '', payment_accounts: [{ name: 'Bank contoh', number: '0000 0000 0000', holder: 'Nama pemilik' }], announcement: '', address: '', instagram: '', hero_image: null, qris_image: null, require_login: true, shipping_zones: [{ name: 'Kota Ambon', price: 10000 }, { name: 'Maluku lainnya', price: 35000 }] } }
   }
   const [products, settings] = await Promise.all([
     call('products?select=*&active=is.true&order=featured.desc,created_at.desc,name.asc'),
@@ -50,7 +49,7 @@ export async function createOrder(customer, lines) {
       customer,
       items: lines.map((l) => ({ product_id: l.product.id, size: l.size, qty: l.qty })),
     }),
-  })
+  }, await token())
 }
 
 export async function trackOrder(code, phone) {
