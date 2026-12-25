@@ -1,0 +1,50 @@
+import { useState } from 'react'
+import { useStore } from '../App'
+import Icon from '../components/Icon'
+import { useStored, waLink } from '../lib/util'
+
+const FIELDS = [['name', 'Nama penerima', 'name'], ['phone', 'Nomor WhatsApp', 'tel'], ['address', 'Alamat lengkap', 'street-address'], ['city', 'Kota atau kabupaten', 'address-level2'], ['postal_code', 'Kode pos', 'postal-code']]
+const HELP = [
+  ['Bagaimana cara memesan?', 'Pilih produk, isi alamat, lalu bayar dengan QRIS. Tidak perlu membuat akun.'],
+  ['Bagaimana cara membayar?', 'Setelah memesan, QRIS dan jumlahnya muncul di halaman pesanan. Bayar, lalu unggah tangkapan layarnya di sana.'],
+  ['Kapan pesanan dikirim?', 'Setelah penjual menerima pembayaran Anda. Nomor resi muncul di halaman pesanan.'],
+  ['Ganti HP, di mana pesanan saya?', 'Buka Pesanan, lalu cari dengan kode pesanan dan nomor WhatsApp Anda.'],
+]
+const signedIn = () => { try { return Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)) } catch { return false } }
+
+export default function Account() {
+  const { settings, favorites } = useStore()
+  const [form, setForm] = useStored('bm-alamat', {})
+  const [orders] = useStored('bm-pesanan', [])
+  const [edit, setEdit] = useState(false)
+  const [draft, setDraft] = useState(form)
+  const wa = waLink(settings.whatsapp, 'Halo Bumi Manise, saya mau bertanya.')
+  const ig = (settings.instagram || '').replace(/^@/, '')
+  const admin = signedIn()
+  return (
+    <div className="wrap section account">
+      <header className="me"><span aria-hidden="true">{(form.name || 'T').trim()[0].toUpperCase()}</span><div><h1>{form.name || 'Tamu'}</h1><p className="muted">{form.phone || 'Belanja tanpa perlu login'}</p></div></header>
+      <ul className="menu">
+        <li><a href="#/cek-pesanan"><Icon name="box" /><span>Pesanan saya</span>{orders.length > 0 && <b>{orders.length}</b>}<Icon name="next" size={18} /></a></li>
+        <li><a href="#/favorit"><Icon name="heart" /><span>Favorit</span>{favorites.length > 0 && <b>{favorites.length}</b>}<Icon name="next" size={18} /></a></li>
+      </ul>
+      <section className="block">
+        <div className="heading"><h2>Alamat kirim</h2>{!edit && <button className="link" onClick={() => { setDraft(form); setEdit(true) }}>{form.address ? 'Ubah' : 'Isi alamat'}</button>}</div>
+        {edit ? (
+          <form className="fields" onSubmit={(e) => { e.preventDefault(); setForm({ ...form, ...draft }); setEdit(false) }}>
+            {FIELDS.map(([k, n, auto]) => <div key={k} className={k === 'city' || k === 'postal_code' ? 'field half' : 'field'}><label htmlFor={`a-${k}`}>{n}</label><input id={`a-${k}`} type={k === 'phone' ? 'tel' : 'text'} autoComplete={auto} maxLength="500" value={draft[k] || ''} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} /></div>)}
+            <div className="form-actions"><button className="button small">Simpan alamat</button><button type="button" className="link" onClick={() => setEdit(false)}>Batal</button></div>
+          </form>
+        ) : <p className={form.address ? '' : 'muted'}>{form.address ? [form.address, form.city, form.postal_code].filter(Boolean).join(', ') : 'Isi sekali, dipakai otomatis saat memesan. Tersimpan hanya di perangkat ini.'}</p>}
+      </section>
+      <section className="block help"><h2>Bantuan</h2>
+        {HELP.map(([t, d]) => <details key={t} className="more"><summary>{t}</summary><p>{d}</p></details>)}
+      </section>
+      <ul className="menu">
+        {wa && <li><a href={wa} target="_blank" rel="noreferrer"><Icon name="chat" /><span>Chat penjual</span><Icon name="next" size={18} /></a></li>}
+        {ig && <li><a href={`https://instagram.com/${encodeURIComponent(ig)}`} target="_blank" rel="noreferrer"><Icon name="image" /><span>Instagram</span><Icon name="next" size={18} /></a></li>}
+        <li><a href="#/admin"><Icon name="store" /><span>{admin ? 'Buka halaman admin' : 'Masuk sebagai admin'}</span><Icon name="next" size={18} /></a></li>
+      </ul>
+    </div>
+  )
+}

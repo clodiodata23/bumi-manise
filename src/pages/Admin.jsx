@@ -109,6 +109,7 @@ function Login() {
     <form className="fields block login" onSubmit={submit}>
       <img src={mark} alt="" width="58" height="70" />
       <h1>Masuk admin</h1>
+      <p className="muted">Khusus pengelola toko. Pembeli tidak perlu login.</p>
       <div className="field"><label htmlFor="email">Email</label><input id="email" name="email" type="email" required autoComplete="username" /></div>
       <div className="field"><label htmlFor="password">Kata sandi</label><input id="password" name="password" type="password" required autoComplete="current-password" /></div>
       <button className="button wide" disabled={busy}>{busy ? 'Memeriksa…' : 'Masuk'}</button>

@@ -79,7 +79,7 @@ insert into private.admins (user_id)
 select id from auth.users where email = 'EMAIL-ANDA';
 ```
 
-3. Buka toko dengan tambahan `#/admin` di ujung alamat, lalu masuk.
+3. Buka toko, pilih **Akun > Masuk sebagai admin**, lalu masuk.
 
 ## 4. Sebelum toko dibuka
 

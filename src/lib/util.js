@@ -38,7 +38,7 @@ export const goBack = () => (moves > 0 ? history.back() : go('/'))
 
 // Gambar produk yang sama disambungkan antar halaman, jadi terlihat membesar atau mengecil.
 const slugOf = (path) => (/^\/produk\/./.test(path) ? path.split('/')[2] : null)
-const cardPicture = (slug) => [...document.querySelectorAll('.card > a')].find((a) => {
+const cardPicture = (slug) => [...document.querySelectorAll('.card > a, .row-item > a')].find((a) => {
   const b = a.getBoundingClientRect()
   return a.getAttribute('href') === `#/produk/${slug}` && b.bottom > 0 && b.top < innerHeight
 })?.querySelector('.picture')
@@ -49,15 +49,13 @@ export function useRoute() {
     let last = route.path
     const trail = [location.hash]
     const scrolls = {}
-    let y = 0
-    const track = () => { y = scrollY }
     const on = () => {
       moves++
       const next = parse()
       if (next.path === last) { trail[trail.length - 1] = location.hash; return setRoute(next) }
       const from = last
       last = next.path
-      scrolls[from] = y
+      scrolls[from] = scrollY
       const back = trail.length > 1 && trail[trail.length - 2] === location.hash
       if (back) trail.pop()
       else trail.push(location.hash)
@@ -80,9 +78,8 @@ export function useRoute() {
       t.finished.catch(() => {}).then(() => { if (named) named.style.viewTransitionName = '' })
     }
     history.scrollRestoration = 'manual'
-    addEventListener('scroll', track, { passive: true })
     addEventListener('hashchange', on)
-    return () => { removeEventListener('hashchange', on); removeEventListener('scroll', track) }
+    return () => { removeEventListener('hashchange', on) }
   }, [])
   return route
 }
@@ -101,6 +98,6 @@ export function useStored(key, initial) {
 export function remember(order) {
   try {
     const old = JSON.parse(localStorage.getItem('bm-pesanan')) || []
-    localStorage.setItem('bm-pesanan', JSON.stringify([order, ...old].slice(0, 20)))
+    localStorage.setItem('bm-pesanan', JSON.stringify([order, ...old.filter((o) => o.code !== order.code)].slice(0, 20)))
   } catch { /* penyimpanan browser dimatikan */ }
 }

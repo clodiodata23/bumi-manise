@@ -24,7 +24,7 @@ export default function Checkout() {
   const zone = zones.find((z) => z.name === form.zone)
 
   if (!lines.length) {
-    return <div className="wrap section empty"><Icon name="bag" size={56} /><h1>Keranjang masih kosong</h1><p>Pilih produk dulu, lalu kembali ke sini untuk memesan.</p><a className="button" href="#/produk">Lihat produk</a></div>
+    return <div className="wrap section empty"><Icon name="bag" size={48} /><h1>Keranjang masih kosong</h1><p>Pilih produk dulu, lalu kembali ke sini untuk memesan.</p><a className="button" href="#/produk">Lihat produk</a></div>
   }
 
   const submit = async (e) => {
@@ -38,9 +38,9 @@ export default function Checkout() {
     setBusy(true); setFail('')
     try {
       const order = await createOrder({ ...form, zone: zone ? zone.name : '' }, lines)
-      remember({ code: order.code, phone: form.phone, total: order.subtotal + (order.shipping || 0), at: Date.now() })
+      remember({ code: order.code, phone: form.phone, total: order.subtotal + (order.shipping || 0), at: Date.now(), items: lines.map((l) => ({ id: l.id, name: l.product.name, size: l.size, qty: l.qty })) })
       setForm((f) => ({ ...f, note: '' }))
-      go(`/cek-pesanan?kode=${order.code}&baru=1`)
+      go(`/cek-pesanan?kode=${order.code}`)
       clearCart()
     } catch (err) {
       setFail(err.message)

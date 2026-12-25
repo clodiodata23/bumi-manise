@@ -2,13 +2,14 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useM
 import mark from './assets/mark.webp'
 import logo from './assets/logo.webp'
 import { DEMO, loadStore } from './lib/api'
-import { CATEGORIES, goBack, rupiah, useRoute, useStored, waLink } from './lib/util'
+import { CATEGORIES, goBack, rupiah, useRoute, useStored } from './lib/util'
 import Icon from './components/Icon'
 import Search from './components/Search'
 import BuySheet from './components/BuySheet'
 import { Picture } from './components/Picture'
 import Home from './pages/Home'
-import Catalog from './pages/Catalog'
+import Account from './pages/Account'
+import Catalog, { Favorites } from './pages/Catalog'
 import Product from './pages/Product'
 import Checkout from './pages/Checkout'
 import Track from './pages/Track'
@@ -21,6 +22,7 @@ export default function App() {
   const route = useRoute()
   const [state, setState] = useState({ status: 'loading', products: [], settings: {} })
   const [cart, setCart] = useStored('bm-keranjang', [])
+  const [favorites, setFavorites] = useStored('bm-favorit', [])
   const [cartOpen, setCartOpen] = useState(false)
   const [sheet, setSheet] = useState(null)
   const [snack, setSnack] = useState(null)
@@ -53,12 +55,14 @@ export default function App() {
     })
     if (!tell) return
     clearTimeout(timer.current)
-    setSnack({ id: Date.now(), text: before + qty > product.stock ? `Stok hanya ${product.stock}, jumlah disesuaikan` : 'Masuk keranjang' })
+    setSnack({ id: Date.now(), ok: before + qty <= product.stock, text: before + qty > product.stock ? `Stok hanya ${product.stock}, jumlah disesuaikan` : 'Masuk keranjang' })
     timer.current = setTimeout(() => setSnack(null), 4000)
   }
 
   const store = {
     ...state, reload, lines, add, setQty,
+    favorites,
+    toggleFavorite: (id) => setFavorites((f) => (f.includes(id) ? f.filter((x) => x !== id) : [id, ...f])),
     choose: (product, mode, startQty) => setSheet({ product, mode, startQty }),
     clearCart: () => setCart([]),
     count: lines.reduce((s, l) => s + l.qty, 0),
@@ -74,13 +78,15 @@ export default function App() {
   }
 
   let view
-  if (page === 'cek-pesanan') view = <Track />
-  else if (state.status === 'loading') view = <Loading />
+  if (state.status === 'loading') view = <Loading />
   else if (state.status === 'error') view = <LoadError message={state.error} retry={reload} />
-  else if (!page) view = <Home />
+  else if (!page) view = <Home route={route} />
   else if (page === 'produk' && arg) view = <Product key={arg} slug={arg} />
   else if (page === 'produk') view = <Catalog query={route.query} />
   else if (page === 'pesan') view = <Checkout />
+  else if (page === 'favorit') view = <Favorites />
+  else if (page === 'akun') view = <Account />
+  else if (page === 'cek-pesanan') view = <Track key={route.query.get('kode')} query={route.query} />
   else view = <NotFound />
 
   return (
@@ -91,11 +97,12 @@ export default function App() {
       <Header route={route} />
       <main id="isi" tabIndex={-1}>{view}</main>
       <Footer />
+      {!['pesan', 'cek-pesanan', 'akun'].includes(page) && !(page === 'produk' && arg) && <CartBar />}
       <TabBar route={route} />
       <Cart open={cartOpen} onClose={() => setCartOpen(false)} />
       {sheet && <BuySheet key={sheet.product.id + sheet.mode} {...sheet} onClose={() => setSheet(null)} />}
       <div className="snack-area" role="status" aria-live="polite">
-        {snack && <p key={snack.id} className="snack"><Icon name="check" size={20} />{snack.text}<button onClick={store.openCart}>Lihat keranjang</button></p>}
+        {snack && <p key={snack.id} className={snack.ok ? 'snack ok' : 'snack'}><Icon name="check" size={20} />{snack.text}<button onClick={store.openCart}>Lihat keranjang</button></p>}
       </div>
     </Store.Provider>
   )
@@ -105,10 +112,10 @@ function Header({ route }) {
   const { count, openCart } = useStore()
   const [page, arg] = route.parts
   const current = page === 'produk' && !arg ? (route.query.get('cari') ? null : route.query.get('kategori') || 'semua') : null
-  const title = { pesan: 'Pemesanan', 'cek-pesanan': 'Pesanan' }[page]
+  const title = { pesan: 'Pemesanan', 'cek-pesanan': route.query.get('kode') ? 'Detail pesanan' : null }[page]
   const sub = title || (page === 'produk' && arg)
   return (
-    <header className={`header${sub ? ' sub' : ''}${title ? ' titled' : ''}${sub && !title ? ' over' : ''}`}>
+    <header className={`header${sub ? ' sub' : ''}${title ? ' titled' : ''}${page ? '' : ' at-home'}`}>
       <div className="wrap header-row">
         <button className="icon-button back" onClick={goBack} aria-label="Kembali"><Icon name="back" size={24} /></button>
         <a className="brand" href="#/" aria-label="Bumi Manise, ke beranda">
@@ -116,7 +123,11 @@ function Header({ route }) {
         </a>
         {title && <span className="bar-title" aria-hidden="true">{title}</span>}
         <Search route={route} />
-        <a className="track-link" href="#/cek-pesanan"><Icon name="box" />Pesanan</a>
+        <nav className="top-links" aria-label="Akun">
+          <a href="#/cek-pesanan" aria-current={page === 'cek-pesanan' ? 'page' : undefined}><Icon name="box" />Pesanan</a>
+          <a href="#/akun" aria-current={page === 'akun' ? 'page' : undefined}><Icon name="user" />Akun</a>
+        </nav>
+        <a className="icon-button fav-link" href="#/favorit" aria-label="Favorit"><Icon name="heart" size={23} /></a>
         <button className="icon-button cart-button" onClick={openCart} aria-label={`Buka keranjang, ${count} barang`}>
           <Icon name="bag" size={24} />{count > 0 && <b>{count > 99 ? '99+' : count}</b>}
         </button>
@@ -132,19 +143,23 @@ function Header({ route }) {
 }
 
 function TabBar({ route }) {
-  const { count, openCart } = useStore()
   const at = route.parts[0] || 'home'
-  const cur = (x) => (at === x ? 'page' : undefined)
-  // Di halaman produk dan pemesanan, ruang bawah dipakai tombol beli.
-  if ((at === 'produk' && route.parts[1]) || at === 'pesan') return null
+  // Di halaman produk, pemesanan, dan pembayaran, ruang bawah dipakai tombol.
+  if ((at === 'produk' && route.parts[1]) || at === 'pesan' || route.query.get('kode')) return null
   return (
     <nav className="tabbar" aria-label="Menu utama">
-      <a href="#/" aria-current={cur('home')}><i><Icon name="home" /></i>Beranda</a>
-      <a href="#/produk" aria-current={cur('produk')}><i><Icon name="grid" /></i>Produk</a>
-      <button onClick={openCart}><i><Icon name="bag" />{count > 0 && <b>{count > 99 ? '99+' : count}</b>}</i>Keranjang</button>
-      <a href="#/cek-pesanan" aria-current={cur('cek-pesanan')}><i><Icon name="box" /></i>Pesanan</a>
+      {[['home', '#/', 'home', 'Beranda'], ['produk', '#/produk', 'search', 'Cari'], ['cek-pesanan', '#/cek-pesanan', 'box', 'Pesanan'], ['akun', '#/akun', 'user', 'Akun']].map(([id, to, icon, n]) => (
+        <a key={id} href={to} aria-current={at === id ? 'page' : undefined}><Icon name={icon} size={22} />{n}</a>
+      ))}
     </nav>
   )
+}
+
+// Ringkasan keranjang yang selalu terlihat di HP.
+function CartBar() {
+  const { count, total, openCart } = useStore()
+  if (!count) return null
+  return <button className="cartbar" onClick={openCart} aria-label={`Lihat keranjang, ${count} barang`}><i><Icon name="bag" /></i><span><strong>{rupiah(total)}</strong><small>{count} barang di keranjang</small></span><b>Lihat</b></button>
 }
 
 export function Stepper({ value, max, onChange, name, min = 1 }) {
@@ -197,8 +212,8 @@ function Cart({ open, onClose }) {
               ))}
             </ul>
             <div className="drawer-foot">
-              <a className="button split" href="#/pesan" onClick={onClose}><span>Pesan ({count})</span><strong>{rupiah(total)}</strong></a>
-              <span className="muted">Belum termasuk ongkos kirim.</span>
+              <dl className="sums"><div><dt>Subtotal</dt><dd>{rupiah(total)}</dd></div><div><dt>Ongkos kirim</dt><dd>Dihitung saat memesan</dd></div></dl>
+              <a className="button wide" href="#/pesan" onClick={onClose}>Lanjut memesan</a>
             </div>
           </>
         )}
@@ -209,24 +224,12 @@ function Cart({ open, onClose }) {
 
 function Footer() {
   const { settings } = useStore()
-  const wa = waLink(settings.whatsapp, 'Halo Bumi Manise, saya mau bertanya.')
-  const ig = (settings.instagram || '').replace(/^@/, '')
   return (
-    <footer className="footer">
-      <div className="wrap footer-row">
-        <img src={logo} alt="Bumi Manise. Dari Bumi Maluku, Untuk Dunia." width="282" height="150" loading="lazy" />
-        <nav aria-label="Belanja"><h2>Belanja</h2>
-          {CATEGORIES.map((c) => <a key={c.id} href={`#/produk?kategori=${c.id}`}>{c.name}</a>)}
-        </nav>
-        <nav aria-label="Bantuan"><h2>Bantuan</h2>
-          <a href="#/cek-pesanan">Cek pesanan</a>
-          {wa && <a href={wa} target="_blank" rel="noreferrer">Chat WhatsApp</a>}
-          {ig && <a href={`https://instagram.com/${encodeURIComponent(ig)}`} target="_blank" rel="noreferrer">Instagram</a>}
-          {settings.address && <p>{settings.address}</p>}
-        </nav>
-      </div>
-      <p className="wrap copyright">© {new Date().getFullYear()} Bumi Manise</p>
-    </footer>
+    <footer className="footer"><div className="wrap">
+      <img src={logo} alt="Bumi Manise. Dari Bumi Maluku, Untuk Dunia." width="282" height="150" loading="lazy" />
+      <p className="muted">{settings.address && <>{settings.address}<br /></>}© {new Date().getFullYear()} Bumi Manise</p>
+      <nav aria-label="Tautan bawah"><a href="#/produk">Produk</a><a href="#/cek-pesanan">Cek pesanan</a><a href="#/akun">Bantuan</a><a href="#/admin">Masuk admin</a></nav>
+    </div></footer>
   )
 }
 

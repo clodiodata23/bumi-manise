@@ -4,7 +4,7 @@ const query = matchMedia('(prefers-reduced-motion: reduce)')
 export const calm = () => query.matches
 
 const visible = (el) => el && el.getBoundingClientRect().width > 0
-const cartIcon = () => [...document.querySelectorAll('.tabbar button i, .cart-button')].find(visible)
+const cartIcon = () => [...document.querySelectorAll('.cartbar i, .cart-button')].find(visible)
 
 // Gambar produk terbang ke ikon keranjang.
 export function flyToCart(picture) {
@@ -45,7 +45,7 @@ export function reveal(root) {
         { duration: 600, delay: i * 80, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' })
     })
   })
-  root.querySelectorAll('.card, .story, .shortcuts a, .steps li').forEach((el) => {
+  root.querySelectorAll('.card').forEach((el) => {
     if (el.getBoundingClientRect().top > innerHeight) io.observe(el)
   })
   return () => io.disconnect()
