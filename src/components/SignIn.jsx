@@ -26,6 +26,7 @@ export function BuyerGate({ count }) {
       <p className="muted">Kami memakai akun Google untuk memastikan setiap pesanan dibuat orang sungguhan. {count} barang di keranjang tetap tersimpan.</p>
       <GoogleButton next="/pesan" />
       <ul className="assure"><li><Icon name="check" size={18} />Toko hanya menerima nama, email, dan foto profil Anda</li><li><Icon name="check" size={18} />Kata sandi Google tidak pernah sampai ke toko</li></ul>
+      <p className="muted">Data Anda dipakai sesuai <a href="./privasi.html">kebijakan privasi</a>.</p>
       <a className="link" href="#/produk">Lihat produk lagi</a>
     </section></div>
   )

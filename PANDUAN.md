@@ -116,7 +116,8 @@ Cukup sekali. Selama belum dipasang, pembeli tetap bisa memesan tanpa masuk.
    - **Authorized JavaScript origins**: `https://bumi-manise.pages.dev`
    - **Authorized redirect URIs**: `https://hxaasahwfcwmjhdcgrbh.supabase.co/auth/v1/callback`
 4. Klik **Create**. Simpan **Client ID** dan **Client secret** yang muncul.
-5. Buka **Audience**. Kalau statusnya masih **Testing**, klik **Publish app**. Tanpa ini, hanya akun yang Anda daftarkan yang bisa masuk.
+5. Buka **Branding**. Isi **Application home page** `https://bumi-manise.pages.dev` dan **Application privacy policy link** `https://bumi-manise.pages.dev/privasi`, lalu **Save**. Jangan unggah logo, karena Google akan meminta verifikasi.
+6. Buka **Audience**. Kalau statusnya masih **Testing**, klik **Publish app**. Tanpa ini, hanya akun yang Anda daftarkan yang bisa masuk.
 
 **B. Di Supabase**, proyek **Bumi Manise**
 

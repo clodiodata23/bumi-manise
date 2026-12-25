@@ -246,7 +246,7 @@ function Footer() {
     <footer className="footer"><div className="wrap">
       <img src={logo} alt="Bumi Manise. Dari Bumi Maluku, Untuk Dunia." width="282" height="150" loading="lazy" />
       <p className="muted">{settings.address && <>{settings.address}<br /></>}© {new Date().getFullYear()} Bumi Manise</p>
-      <nav aria-label="Tautan bawah"><a href="#/produk">Produk</a><a href="#/cek-pesanan">Cek pesanan</a><a href="#/akun">Bantuan</a></nav>
+      <nav aria-label="Tautan bawah"><a href="#/produk">Produk</a><a href="#/cek-pesanan">Cek pesanan</a><a href="#/akun">Bantuan</a><a href="./privasi.html">Privasi</a></nav>
     </div></footer>
   )
 }
